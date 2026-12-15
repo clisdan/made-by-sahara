@@ -88,8 +88,83 @@ details.reply textarea { margin-top: .4rem; min-height: 9rem; }
 .low { color: var(--clay); font-weight: 700; font-size: .85rem; }
 .saved { color: var(--olive); font-size: .85rem; }
 
+/* ---------- Shared bits for the business tools ---------- */
+.optional { color: var(--soft-ink); font-weight: 400; font-size: .85rem; }
+.button.small { min-height: 40px; padding: .35rem .9rem; font-size: .92rem; }
+.toolbar-end { display: flex; align-items: center; gap: .4rem; }
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs button { white-space: nowrap; }
+.tag { display: inline-block; padding: .05rem .5rem; border-radius: 999px; background: var(--sand); font-size: .78rem; font-weight: 600; }
+.panel-title { font-size: 1.3rem; margin: .4rem 0 .8rem; }
+.section-title { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1rem; margin-bottom: .9rem; }
+.form-grid > div { display: grid; gap: .3rem; align-content: start; }
+.form-grid .wide { grid-column: 1 / -1; }
+.form-grid label { margin: 0; }
+fieldset { border: 0; padding: 0; margin: .6rem 0 0; }
+legend { padding: 0; font-weight: 600; font-size: .92rem; margin-bottom: .35rem; }
+
+/* Order cards: where it came from, payment and delivery */
+.source { padding: .05rem .5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--soft-ink); font-size: .78rem; font-weight: 600; }
+details.more { border-top: 1px solid var(--line); padding-top: .5rem; }
+details.more summary { cursor: pointer; min-height: 32px; color: var(--clay); font-weight: 600; }
+.pay-line { margin-left: .6rem; color: var(--soft-ink); font-weight: 400; font-size: .88rem; }
+.pay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1rem; margin: .6rem 0 .8rem; }
+.pay-grid > div { display: grid; gap: .3rem; align-content: start; }
+.pay-grid label { margin: 0; }
+
+/* New order form */
+.new-order { display: grid; gap: .3rem; margin: .8rem 0 1rem; border-color: var(--tan); }
+.new-order h2 { font-size: 1.25rem; }
+.new-order .hint { margin: 0 0 .3rem; }
+.choice { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+.choice legend { width: 100%; }
+.choice label, label.check { display: flex; align-items: center; gap: .45rem; margin: 0; min-height: 44px; font-weight: 500; }
+.choice input, label.check input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--clay); }
+label.check { margin-top: .5rem; font-weight: 600; }
+.check-hint { margin: 0; }
+.soap-picker ul { list-style: none; padding: 0; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.soap-picker li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .45rem .7rem; }
+.soap-picker li + li { border-top: 1px solid #ece2d8; }
+.pick-name { display: grid; }
+.pick-stock { color: var(--soft-ink); font-size: .8rem; }
+.soap-picker .counter input { width: 3.6rem; }
+
+/* Sales */
+.month-pick { display: flex; align-items: center; gap: .6rem; margin: 0; }
+.month-pick input { width: auto; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+.tile { display: grid; gap: .2rem; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.tile-label { color: var(--soft-ink); font-size: .82rem; }
+.tile strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile.is-profit { background: #f1efe0; border-color: #cfc9a3; }
+.tile.is-profit strong { color: var(--olive); }
+.tile.is-negative { background: #f7e6df; border-color: #d9b2a3; }
+.tile.is-negative strong { color: var(--clay); }
+.facts { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: 0; margin: .6rem 0; }
+.facts strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.downloads { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.4rem; }
+
+/* Expenses */
+.expense-form { margin-bottom: 1rem; }
+.expense-form h2 { font-size: 1.25rem; margin-bottom: .6rem; }
+.expense-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.expense { display: grid; gap: .3rem; padding: .75rem 1rem; }
+.expense-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .8rem; align-items: baseline; }
+.expense-date { color: var(--soft-ink); font-size: .85rem; white-space: nowrap; }
+.expense-item { overflow-wrap: anywhere; }
+.expense-amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.expense-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; color: var(--soft-ink); font-size: .88rem; }
+.expense-meta .link-button { min-height: 36px; margin-left: auto; font-size: .88rem; }
+.expense-notes { overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 480px) {
-  .edit { grid-template-columns: 1fr; }
+  .edit, .pay-grid, .form-grid { grid-template-columns: 1fr; }
   .state { margin-left: 0; }
+  .expense-main { grid-template-columns: minmax(0, 1fr) auto; }
+  .expense-date { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) { .order { transition: opacity .2s; } }

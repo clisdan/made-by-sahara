@@ -38,8 +38,11 @@
       <div class="tabs" role="tablist" aria-label="Sections">
         <button role="tab" id="tab-orders" aria-controls="orders-panel" aria-selected="true" type="button">Orders <span class="pill" id="new-count" hidden></span></button>
         <button role="tab" id="tab-stock" aria-controls="stock-panel" aria-selected="false" type="button">Stock</button>
+        <button role="tab" id="tab-sales" aria-controls="sales-panel" aria-selected="false" type="button">Sales</button>
+        <button role="tab" id="tab-expenses" aria-controls="expenses-panel" aria-selected="false" type="button">Expenses</button>
       </div>
 
+      <!-- Orders -->
       <div id="orders-panel" role="tabpanel" aria-labelledby="tab-orders">
         <div class="toolbar">
           <div class="filters" role="group" aria-label="Show orders">
@@ -48,16 +51,117 @@
             <button type="button" data-filter="done" aria-pressed="false">Done</button>
             <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
           </div>
-          <button class="link-button" id="refresh" type="button">Refresh</button>
+          <div class="toolbar-end">
+            <button class="link-button" id="refresh" type="button">Refresh</button>
+            <button class="button primary small" id="new-order-open" type="button" aria-expanded="false" aria-controls="new-order">+ New order</button>
+          </div>
         </div>
+
+        <form class="card new-order" id="new-order" novalidate hidden>
+          <h2>New order</h2>
+          <p class="hint">For orders from Instagram messages or in person. Orders sent through the website appear by themselves.</p>
+
+          <fieldset class="choice">
+            <legend>Where did the order come from?</legend>
+            <label><input type="radio" name="source" value="instagram" checked> Instagram</label>
+            <label><input type="radio" name="source" value="in_person"> In person</label>
+            <label><input type="radio" name="source" value="other"> Other</label>
+          </fieldset>
+
+          <label for="no-name">Customer name</label>
+          <input id="no-name" name="name" maxlength="80" autocomplete="off" required>
+          <label for="no-contact">Instagram handle or mobile number <span class="optional" data-in-person-optional hidden>(optional)</span></label>
+          <input id="no-contact" name="contact" maxlength="120" autocomplete="off">
+          <label for="no-area">City and barangay for delivery <span class="optional" data-in-person-optional hidden>(optional)</span></label>
+          <input id="no-area" name="area" maxlength="160" autocomplete="off">
+          <label for="no-notes">Notes <span class="optional">(optional)</span></label>
+          <textarea id="no-notes" name="notes" rows="2" maxlength="500"></textarea>
+
+          <fieldset class="soap-picker">
+            <legend>Soaps</legend>
+            <ul id="new-order-soaps"></ul>
+          </fieldset>
+
+          <label class="check"><input type="checkbox" name="done"> Already paid and handed over</label>
+          <p class="hint check-hint">Ticking this saves the order as Done, takes the soaps out of stock now, and records today as the payment date.</p>
+
+          <div class="actions">
+            <button class="button primary" type="submit">Save order</button>
+            <button class="button" type="button" id="new-order-cancel">Cancel</button>
+          </div>
+          <p class="status" id="new-order-status" role="status"></p>
+        </form>
+
         <p class="status" id="orders-status" role="status"></p>
         <ol class="orders" id="orders"></ol>
       </div>
 
+      <!-- Stock -->
       <div id="stock-panel" role="tabpanel" aria-labelledby="tab-stock" hidden>
         <p class="hint">Changes save by themselves. Stock goes down when you confirm an order, and back up if you cancel it. Prices are only shown here, never on the website.</p>
         <p class="status" id="stock-status" role="status"></p>
         <ul class="stock" id="stock"></ul>
+      </div>
+
+      <!-- Sales -->
+      <div id="sales-panel" role="tabpanel" aria-labelledby="tab-sales" hidden>
+        <div class="toolbar">
+          <label class="month-pick" for="sales-month">Month <input type="month" id="sales-month"></label>
+        </div>
+        <p class="status" id="sales-status" role="status"></p>
+        <div id="sales"></div>
+        <div class="downloads">
+          <button class="button" type="button" id="download-orders">Download orders (CSV)</button>
+          <button class="button" type="button" id="download-expenses">Download expenses (CSV)</button>
+        </div>
+        <p class="hint">CSV files open in Excel or Google Sheets, for bookkeeping or taxes.</p>
+      </div>
+
+      <!-- Expenses -->
+      <div id="expenses-panel" role="tabpanel" aria-labelledby="tab-expenses" hidden>
+        <form class="card expense-form" id="expense-form" novalidate>
+          <h2>Add an expense</h2>
+          <div class="form-grid">
+            <div>
+              <label for="ex-date">Date</label>
+              <input id="ex-date" name="spent_on" type="date" required>
+            </div>
+            <div>
+              <label for="ex-amount">Amount (PHP)</label>
+              <input id="ex-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01" required>
+            </div>
+            <div class="wide">
+              <label for="ex-item">What was it for?</label>
+              <input id="ex-item" name="what" maxlength="120" placeholder="e.g. Coconut oil, 4 L" required>
+            </div>
+            <div>
+              <label for="ex-category">Category</label>
+              <select id="ex-category" name="category">
+                <option value="ingredients">Ingredients</option>
+                <option value="packaging">Packaging</option>
+                <option value="delivery">Delivery</option>
+                <option value="equipment">Equipment</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="ex-supplier">Where from <span class="optional">(optional)</span></label>
+              <input id="ex-supplier" name="supplier" maxlength="120">
+            </div>
+            <div class="wide">
+              <label for="ex-notes">Notes <span class="optional">(optional)</span></label>
+              <input id="ex-notes" name="notes" maxlength="500">
+            </div>
+          </div>
+          <button class="button primary" type="submit">Add expense</button>
+          <p class="status" id="expense-form-status" role="status"></p>
+        </form>
+
+        <div class="toolbar">
+          <label class="month-pick" for="expense-month">Month <input type="month" id="expense-month"></label>
+        </div>
+        <p class="status" id="expenses-status" role="status"></p>
+        <ul class="expense-list" id="expenses"></ul>
       </div>
     </section>
   </main>

@@ -28,6 +28,14 @@ password-protected dashboard.
   for the customer.
 - Stock counter for each soap, saved automatically. Stock goes down when an order
   is confirmed and back up if it is cancelled.
+- Records Instagram and in-person orders too, so stock and sales stay complete.
+- Payment details (method, amount, date, reference) and delivery tracking
+  (courier, tracking number, date shipped), with the balance still due.
+- Sales summary for each month: soap sales, delivery fees, expenses, profit,
+  best sellers, where orders came from, and returning customers.
+- Expense log, plus CSV downloads of orders and expenses for bookkeeping.
+- Each soap's price is saved on the order when it's confirmed, so later price
+  changes don't rewrite past sales.
 
 ## How it's built
 
@@ -50,6 +58,7 @@ supabase/          SQL that builds the database
   01_setup.sql     tables, security rules, stock logic
   02_add_admins.sql
   03_test_order.sql
+  04_business_tools.sql  payments, delivery, order sources, expenses
 ```
 
 ## Security design
@@ -62,8 +71,10 @@ itself enforces every rule:
   `place_order` (send an order request, with checks on every field and a limit
   on how many requests can arrive at once) and `soap_availability` (in stock or
   not, with no numbers and no prices).
-- Only signed-in users listed in the `admins` table can read orders or change
-  stock. Public sign-up is turned off.
+- Only signed-in users listed in the `admins` table can read orders, record
+  sales and expenses, or change stock. Public sign-up is turned off.
+- Orders typed in by the shop go through `admin_add_order`, which checks that
+  the person is an admin and saves the whole order or nothing at all.
 - The site contains only the **publishable** key, which is meant to be public.
   Secret keys are never stored in this repository.
 - Stock changes happen in database triggers, so the counts stay correct no
