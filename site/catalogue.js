@@ -143,7 +143,23 @@ if (typeof soapDialog?.showModal === "function") {
     });
     // The photo is a larger tap target for the same action.
     soap.card.querySelector(".soap-photo").addEventListener("click", () => open(index));
+    // Start getting the 3D model ready as soon as someone points at or touches a soap.
+    const warm = () => window.prepareSoapModel?.(soap.slug).catch(() => {});
+    for (const type of ["pointerenter", "touchstart", "focusin"]) soap.card.addEventListener(type, warm, { passive: true, once: true });
   });
+
+  // Get every 3D model ready in the background, one at a time, while the visitor
+  // is reading the page, so the soap window opens straight into 3D.
+  // Skipped when the visitor has turned on data saving.
+  if (window.prepareSoapModel && !navigator.connection?.saveData) {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    const queue = soaps.map((s) => s.slug);
+    const next = () => {
+      const slug = queue.shift();
+      if (slug) window.prepareSoapModel(slug).catch(() => {}).finally(() => idle(next));
+    };
+    window.addEventListener("load", () => idle(next), { once: true });
+  }
 
   for (const button of soapDialog.querySelectorAll("[data-step]")) {
     button.addEventListener("click", () => {

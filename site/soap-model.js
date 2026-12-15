@@ -71,6 +71,22 @@
     return { points, triangles };
   }
 
+  // Download, build and decode one soap so it is ready to draw. Each soap is
+  // only prepared once; calling this again returns the same promise.
+  const prepared = new Map();
+  function prepare(slug) {
+    if (!prepared.has(slug)) {
+      prepared.set(slug, (async () => {
+        const model = await loadModel(slug);
+        if (!model.mesh) model.mesh = buildMesh(model);
+        if (!model.texture) model.texture = await loadTexture(model.tex);
+        return model;
+      })().catch((error) => { prepared.delete(slug); throw error; }));
+    }
+    return prepared.get(slug);
+  }
+  window.prepareSoapModel = prepare;
+
   async function loadTexture(src) {
     const picture = new Image();
     picture.src = src;
@@ -227,9 +243,7 @@
         stage.setAttribute("aria-label", `${name} soap in 3D. Drag, or use the arrow keys, to turn and tilt it.`);
         stage.classList.add("is-loading");
         try {
-          const model = await loadModel(slug);
-          if (!model.mesh) model.mesh = buildMesh(model);
-          if (!model.texture) model.texture = await loadTexture(model.tex);
+          const model = await prepare(slug);
           if (token !== ticket) return;
           current = { ...model.mesh, ...model.texture };
           dirty = true;
