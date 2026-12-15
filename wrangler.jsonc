@@ -1,0 +1,9 @@
+// Cloudflare settings: publish the site/ folder as a static website.
+// Only files inside site/ go online (not the README or the database scripts).
+{
+  "name": "madebysahara",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site"
+  }
+}

@@ -35,7 +35,7 @@ password-protected dashboard.
 |---|---|
 | Website | Plain HTML, CSS and JavaScript, with no framework and no build step |
 | Database and logins | [Supabase](https://supabase.com) (PostgreSQL + Auth) |
-| Hosting | Cloudflare Pages |
+| Hosting | Cloudflare Workers (static assets), deployed from GitHub |
 
 ```
 site/              the website (this folder is what gets published)
