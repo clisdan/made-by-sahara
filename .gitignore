@@ -1,0 +1,21 @@
+# Files that stay on this computer and are never uploaded to GitHub.
+
+# Private working notes (they mention the internal price)
+T3-HANDOVER/
+CLAUDE_HANDOVER.txt
+SETUP-ONLINE-SHOP.md
+backups/
+
+# Product data with internal prices (the website doesn't use it)
+data/
+
+# Never commit secrets or local settings
+.env
+.env.*
+*.key
+*.zip
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini

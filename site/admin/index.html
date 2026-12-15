@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#E6D5C5">
+  <title>Sahara orders</title>
+  <link rel="icon" href="../assets/brand/sahara-submark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="admin.css">
+  <script src="vendor/supabase-2.119.2.js" defer></script>
+  <script src="../shop-config.js" defer></script>
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <img class="mark" src="../assets/brand/sahara-submark.svg" alt="" width="40" height="32">
+    <h1>Sahara orders</h1>
+    <button class="link-button" id="sign-out" type="button" hidden>Sign out</button>
+  </header>
+
+  <main>
+    <p class="notice" id="setup-missing" hidden>The dashboard isn’t connected to the database yet. Fill in <code>shop-config.js</code> first.</p>
+
+    <!-- Sign in -->
+    <form class="card sign-in" id="sign-in" hidden>
+      <h2>Sign in</h2>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit">Sign in</button>
+      <p class="status" id="sign-in-status" role="status"></p>
+    </form>
+
+    <!-- Dashboard -->
+    <section id="dashboard" hidden>
+      <div class="tabs" role="tablist" aria-label="Sections">
+        <button role="tab" id="tab-orders" aria-controls="orders-panel" aria-selected="true" type="button">Orders <span class="pill" id="new-count" hidden></span></button>
+        <button role="tab" id="tab-stock" aria-controls="stock-panel" aria-selected="false" type="button">Stock</button>
+      </div>
+
+      <div id="orders-panel" role="tabpanel" aria-labelledby="tab-orders">
+        <div class="toolbar">
+          <div class="filters" role="group" aria-label="Show orders">
+            <button type="button" data-filter="todo" aria-pressed="true">To do</button>
+            <button type="button" data-filter="shipped" aria-pressed="false">Shipped</button>
+            <button type="button" data-filter="done" aria-pressed="false">Done</button>
+            <button type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+          </div>
+          <button class="link-button" id="refresh" type="button">Refresh</button>
+        </div>
+        <p class="status" id="orders-status" role="status"></p>
+        <ol class="orders" id="orders"></ol>
+      </div>
+
+      <div id="stock-panel" role="tabpanel" aria-labelledby="tab-stock" hidden>
+        <p class="hint">Changes save by themselves. Stock goes down when you confirm an order, and back up if you cancel it. Prices are only shown here, never on the website.</p>
+        <p class="status" id="stock-status" role="status"></p>
+        <ul class="stock" id="stock"></ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

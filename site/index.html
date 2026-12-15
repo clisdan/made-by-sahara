@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse nine handmade soaps from Made by Sahara, with delivery quoted for your address in the Philippines.">
+  <meta name="theme-color" content="#E6D5C5">
+  <title>Made by Sahara | Handmade Soaps</title>
+  <link rel="icon" href="assets/brand/sahara-submark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="soap-model.js" defer></script>
+  <script src="catalogue.js" defer></script>
+  <script src="shop-config.js" defer></script>
+  <script src="shop.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#home">Skip to content</a>
+  <header class="masthead">
+    <a class="wordmark" href="#home" aria-label="Made by Sahara, home"><img src="assets/brand/sahara-wordmark.svg" alt="Sahara" width="856" height="254"></a>
+    <nav aria-label="Main navigation">
+      <a href="#soaps">Soaps</a>
+      <a href="#order">How to order</a>
+      <button class="cart-button" type="button" aria-haspopup="dialog">Cart <span class="cart-count">0</span></button>
+    </nav>
+  </header>
+  <main id="home" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Good soap,<br><em>thoughtfully</em> <br>made.</h1>
+        <p>Explore nine handmade artisan bars, delivered across the Philippines.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#soaps">Browse the soaps</a>
+        </div>
+      </div>
+      <figure class="hero-photography">
+        <div class="hero-arch"><img src="assets/instagram/DejLNQollgd-hd.jpg" srcset="assets/instagram/DejLNQollgd.jpg 512w, assets/instagram/DejLNQollgd-hd.jpg 1440w" sizes="(max-width: 680px) 82vw, 40vw" alt="Three handmade soaps stacked on a wooden dish" width="512" height="640" fetchpriority="high"></div>
+      </figure>
+    </section>
+    <section class="collection" id="soaps" aria-labelledby="collection-title">
+      <div class="section-heading" data-reveal>
+        <h2 id="collection-title">The soap collection</h2>
+        <p>Nine varieties <span aria-hidden="true">/</span> 100 g per bar</p>
+      </div>
+      <p class="collection-intro" data-reveal>Choose a bar to turn it in 3D and read about it.</p>
+      <ul class="soap-grid">
+        <li class="soap" data-soap="cacao" data-benefits="Indulgent|Softening|Nourishing" data-reveal style="--i: 0">
+          <div class="soap-photo">
+            <img src="assets/3d/cacao.webp" alt="Wrapped Cacao soap" width="420" height="393" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Cacao</h3>
+              <p class="soap-description">Cacao takes its name from the beans of the cacao tree, the same beans used to make chocolate.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Cacao soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="carrot" data-benefits="Refreshing|Radiant|Nourishing" data-reveal style="--i: 1">
+          <div class="soap-photo">
+            <img src="assets/3d/carrot.webp" alt="Wrapped Carrot soap" width="420" height="404" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Carrot</h3>
+              <p class="soap-description">Carrot takes its name from the garden root, a natural source of the plant pigment beta-carotene.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Carrot soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="spirulina" data-benefits="Indulgent|Softening|Nourishing" data-reveal style="--i: 2">
+          <div class="soap-photo">
+            <img src="assets/3d/spirulina.webp" alt="Wrapped Spirulina soap" width="420" height="405" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Spirulina</h3>
+              <p class="soap-description">Spirulina grows in water. Its blue pigment, phycocyanin, occurs alongside the same green chlorophyll found in leaves.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Spirulina soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="cacao-turmeric" data-benefits="Indulgent|Softening|Nourishing" data-reveal style="--i: 0">
+          <div class="soap-photo">
+            <img src="assets/3d/cacao-turmeric.webp" alt="Wrapped Cacao + Turmeric soap" width="420" height="420" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Cacao + Turmeric</h3>
+              <p class="soap-description">Two tropical plants give this bar its name. Cacao beans grow inside pods, while turmeric is a spice harvested from an underground stem.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Cacao + Turmeric soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="himalayan-salt" data-benefits="Mineral-rich|Cleansing|Revitalizing" data-reveal style="--i: 1">
+          <div class="soap-photo">
+            <img src="assets/3d/himalayan-salt.webp" alt="Wrapped Himalayan Salt soap" width="420" height="398" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Himalayan Salt</h3>
+              <p class="soap-description">Himalayan salt is a rock salt that crystallised as ancient seas evaporated.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Himalayan Salt soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="oats" data-benefits="Gentle|Soothing|Comforting" data-reveal style="--i: 2">
+          <div class="soap-photo">
+            <img src="assets/3d/oats.webp" alt="Wrapped Oats soap" width="420" height="398" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Oats</h3>
+              <p class="soap-description">Oats have a long history in the bath, where the finely milled grain is used in oatmeal soaks.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Oats soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="coffee" data-benefits="Indulgent|Softening|Nourishing" data-reveal style="--i: 0">
+          <div class="soap-photo">
+            <img src="assets/3d/coffee.webp" alt="Wrapped Coffee soap" width="420" height="395" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Coffee</h3>
+              <p class="soap-description">Coffee beans are the seeds of coffee cherries. Roasting the seeds develops coffee’s familiar aroma.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Coffee soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="papaya" data-benefits="Refreshing|Smoothing|Radiance-boosting" data-reveal style="--i: 1">
+          <div class="soap-photo">
+            <img src="assets/3d/papaya.webp" alt="Wrapped Papaya soap" width="420" height="411" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Papaya</h3>
+              <p class="soap-description">Papaya is a tropical fruit with a milky sap that contains papain, a naturally occurring enzyme.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Papaya soap">View soap</a>
+          </div>
+        </li>
+        <li class="soap" data-soap="charcoal-tea-tree-oil" data-benefits="Indulgent|Softening|Nourishing" data-reveal style="--i: 2">
+          <div class="soap-photo">
+            <img src="assets/3d/charcoal-tea-tree-oil.webp" alt="Wrapped Charcoal + Tea Tree Oil soap" width="420" height="392" loading="lazy">
+          </div>
+          <div class="soap-caption">
+            <div class="soap-summary">
+              <h3>Charcoal + Tea Tree Oil</h3>
+              <p class="soap-description">This bar takes its name from charcoal and tea tree oil, an essential oil distilled from the leaves of the Australian tea tree.</p>
+            </div>
+            <a class="soap-link" href="#order" aria-label="View Charcoal + Tea Tree Oil soap">View soap</a>
+          </div>
+        </li>
+      </ul>
+      <a class="text-link collection-order" href="#order">Ready to order?</a>
+    </section>
+    <section class="order" id="order" aria-labelledby="order-title">
+      <div class="order-copy" data-reveal>
+        <img class="order-submark" src="assets/brand/sahara-submark.svg" alt="" width="381" height="305">
+        <h2 id="order-title">Order with us</h2>
+        <p>Message us on Instagram, or order in person.</p>
+        <a class="button button-primary" id="order-instagram" href="https://www.instagram.com/madebysahara.ph/">Open Instagram</a>
+        <button class="button button-primary" id="review-order" type="button" aria-haspopup="dialog" hidden>Review my order request</button>
+        <p class="order-note">Tap <strong>Message</strong> on our profile to place an order.</p>
+      </div>
+      <ol class="order-steps" data-reveal>
+        <li>
+          <h3>Choose your soaps</h3>
+          <p>Tell us which bars you’d like and how many.</p>
+        </li>
+        <li>
+          <h3>Get your delivery quote</h3>
+          <p>Share your delivery address. We’ll check courier options and confirm the total before you pay.</p>
+        </li>
+        <li>
+          <h3>Confirm your order</h3>
+          <p>We’ll agree on payment and delivery details with you before your order is sent.</p>
+        </li>
+      </ol>
+    </section>
+    <section class="instagram" aria-labelledby="instagram-title">
+      <div class="section-heading" data-reveal>
+        <h2 id="instagram-title">From Instagram</h2>
+        <a href="https://www.instagram.com/madebysahara.ph/">@madebysahara.ph</a>
+      </div>
+      <div class="ig-strip" data-reveal>
+      <ul class="instagram-grid">
+        <li>
+          <a href="https://www.instagram.com/madebysahara.ph/p/DgoaeWHDF_N/">
+            <img src="assets/instagram/DgoaeWHDF_N.jpg" alt="Charcoal and tea tree oil soap post on Instagram" width="512" height="640" loading="lazy">
+          </a>
+        </li>
+        <li>
+          <a href="https://www.instagram.com/madebysahara.ph/p/DfAbUo5lv7Z/">
+            <img src="assets/instagram/DfAbUo5lv7Z.jpg" alt="Close-up of handmade soap bars on Instagram" width="512" height="640" loading="lazy">
+          </a>
+        </li>
+        <li>
+          <a href="https://www.instagram.com/madebysahara.ph/p/Den_aE5CLeJ/">
+            <img src="assets/instagram/Den_aE5CLeJ.jpg" alt="Wrapped Charcoal and Tea Tree Oil soap against a blue backdrop on Instagram" width="512" height="640" loading="lazy">
+          </a>
+        </li>
+        <li>
+          <a href="https://www.instagram.com/madebysahara.ph/p/Delahjnjyek/">
+            <img src="assets/instagram/Delahjnjyek.jpg" alt="Cacao and turmeric soap post on Instagram" width="512" height="640" loading="lazy">
+          </a>
+        </li>
+        <li>
+          <a href="https://www.instagram.com/madebysahara.ph/p/DeYisarCDdQ/">
+            <img src="assets/instagram/DeYisarCDdQ.jpg" alt="Wrapped Made by Sahara soaps against green leaves on Instagram" width="518" height="640" loading="lazy">
+          </a>
+        </li>
+      </ul>
+      </div>
+    </section>
+  </main>
+  <a class="sticky-order" href="https://www.instagram.com/madebysahara.ph/">Message us on Instagram</a>
+  <footer class="footer">
+    <a class="wordmark" href="#home" aria-label="Made by Sahara, back to top"><img src="assets/brand/sahara-wordmark-sand.svg" alt="Sahara" width="856" height="254"></a>
+    <span>Delivery across the Philippines</span>
+  </footer>
+  <dialog class="soap-dialog" aria-labelledby="soap-title">
+    <div class="dialog-header">
+      <h2 id="soap-title">Soap details</h2>
+      <form method="dialog">
+        <button class="dialog-close" type="submit" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="dialog-content">
+      <div class="dialog-photo">
+        <div class="soap-stage" data-stage>
+          <img class="dialog-image" src="assets/3d/cacao.webp" alt="Wrapped Cacao soap" width="420" height="393">
+        </div>
+        <p class="stage-hint" aria-hidden="true">Drag to turn the bar</p>
+        <div class="dialog-nav">
+          <button class="nav-button" type="button" data-step="-1" aria-label="Previous soap"><span aria-hidden="true">←</span></button>
+          <span class="dialog-count" aria-hidden="true"></span>
+          <button class="nav-button" type="button" data-step="1" aria-label="Next soap"><span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+      <div class="dialog-copy">
+        <p class="dialog-description"></p>
+        <p class="dialog-eyebrow">Benefits</p>
+        <ul class="dialog-benefits"></ul>
+        <div class="dialog-buy">
+          <p class="dialog-note">100 g bar</p>
+          <div class="buy-row">
+            <div class="qty" role="group" aria-label="Amount">
+              <button type="button" class="qty-btn" data-qty="-1" aria-label="One less">−</button>
+              <output class="qty-value" aria-live="polite">1</output>
+              <button type="button" class="qty-btn" data-qty="1" aria-label="One more">+</button>
+            </div>
+            <button class="button button-cart" type="button" id="add-to-cart">Add to cart</button>
+          </div>
+          <p class="cart-status" role="status"><span class="cart-status-text"></span> <button type="button" class="text-button view-cart" hidden>View cart</button></p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="cart-dialog" aria-labelledby="cart-title">
+    <div class="dialog-header">
+      <h2 id="cart-title">Your cart</h2>
+      <button class="dialog-close cart-close" type="button">Close</button>
+    </div>
+    <p class="cart-empty">Your cart is empty. Open a soap and tap Add to cart.</p>
+    <p class="order-sent" role="status" tabindex="-1" hidden></p>
+    <ul class="cart-list"></ul>
+    <div class="cart-checkout">
+      <form class="order-form" id="order-form" novalidate hidden>
+        <p class="cart-note">Send your request here and we’ll message you to confirm availability, delivery and your total. No payment yet.</p>
+        <label for="order-name">Your name</label>
+        <input id="order-name" name="name" autocomplete="name" maxlength="80" required>
+        <label for="order-contact">Instagram handle or mobile number</label>
+        <input id="order-contact" name="contact" autocomplete="tel" maxlength="120" required>
+        <label for="order-area">City and barangay for delivery</label>
+        <input id="order-area" name="area" autocomplete="address-level2" maxlength="160" required>
+        <label for="order-notes">Notes <span class="optional">(optional)</span></label>
+        <textarea id="order-notes" name="notes" rows="2" maxlength="500"></textarea>
+        <p class="form-privacy">We only use these details to reply about your order.</p>
+        <button class="button button-primary order-send" type="submit">Send order request</button>
+        <p class="form-status" role="status"></p>
+      </form>
+      <p class="ig-route-title" hidden>Prefer Instagram?</p>
+      <p class="cart-note ig-route-note">Copy your request, open our Instagram profile, and tap Message to paste and send it. We’ll reply with availability, delivery options and your total.</p>
+      <label for="cart-message">Message to copy</label>
+      <textarea id="cart-message" rows="5" readonly></textarea>
+      <div class="dialog-actions">
+        <button class="button" type="button" id="copy-cart">1. Copy order message</button>
+        <a class="button dialog-order" href="https://www.instagram.com/madebysahara.ph/">2. Open Instagram</a>
+      </div>
+      <p class="copy-status cart-copy-status" role="status"></p>
+      <button type="button" class="text-button cart-clear">Clear cart</button>
+    </div>
+  </dialog>
+</body>
+</html>
