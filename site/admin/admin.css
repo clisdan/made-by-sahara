@@ -184,9 +184,8 @@ label.check { margin-top: .5rem; font-weight: 600; }
 .supply-notes { margin: 0; color: var(--soft-ink); font-size: .88rem; overflow-wrap: anywhere; }
 .choices { display: flex; gap: .4rem; }
 .choice-button { flex: 1 1 0; min-height: 44px; padding: .3rem .5rem; border: 1px solid var(--tan); border-radius: 999px; background: #fff; font-weight: 600; font-size: .9rem; line-height: 1.2; cursor: pointer; }
-.choice-button.enough[aria-pressed="true"], .choice-button.good[aria-pressed="true"] { background: var(--olive); border-color: var(--olive); color: var(--paper); }
-.choice-button.low[aria-pressed="true"] { background: #f3e2b8; border-color: #b98b2e; color: var(--earth); }
-.choice-button.out[aria-pressed="true"], .choice-button.replace[aria-pressed="true"] { background: var(--clay); border-color: var(--clay); color: var(--paper); }
+.choice-button.good[aria-pressed="true"] { background: var(--olive); border-color: var(--olive); color: var(--paper); }
+.choice-button.replace[aria-pressed="true"] { background: var(--clay); border-color: var(--clay); color: var(--paper); }
 .last-bought { margin: 0; color: var(--soft-ink); font-size: .85rem; overflow-wrap: anywhere; }
 .supply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
 .supply-actions .link-button { min-height: 40px; }
@@ -200,7 +199,7 @@ label.check { margin-top: .5rem; font-weight: 600; }
 .amount-pair { display: flex; gap: .4rem; }
 .amount-pair input { flex: 1 1 auto; }
 .unit-text { align-self: center; font-weight: 600; }
-.low-note { color: var(--soft-ink); font-size: .82rem; }
+.low-note:not(.need) { color: var(--soft-ink); font-size: .82rem; }
 .form-hint { margin: -.3rem 0 0; }
 .shopping-list .left { color: var(--soft-ink); font-weight: 400; font-size: .88rem; }
 

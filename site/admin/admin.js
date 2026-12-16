@@ -79,7 +79,6 @@ const SECTIONS = {
   base: "Base oils & lye", essential_oils: "Essential oils", fragrance_oils: "Fragrance oils", extracts: "Extracts & actives",
   colours: "Colours & clays", add_ins: "Add-ins", packaging: "Packaging", equipment: "Equipment",
 };
-const LEVELS = { enough: "Enough", low: "Running low", out: "Out" };
 const CONDITIONS = { good: "Good", replace: "Needs replacing" };
 const UNITS = ["g", "kg", "ml", "L", "pcs"];
 // "1,500 g", "2.5 L"
@@ -860,8 +859,8 @@ function start() {
   }
 
   /* =====================================================================
-     Supplies: raw materials (amount left, and enough / running low / out)
-     and equipment (how many, good / needs replacing). "Bought it" records an
+     Supplies: raw materials (amount left) and equipment (how many, good /
+     needs replacing). "Bought it" records an
      expense linked to the item; the database then restocks the item and adds
      the amount bought (supabase/05_supplies.sql + 06_supply_amounts.sql).
      ===================================================================== */
@@ -871,8 +870,17 @@ function start() {
 
   const isEquipment = (s) => s.kind === "equipment";
   const hasAmount = (s) => s.amount !== null && s.amount !== undefined;
-  const needsBuying = (s) => (isEquipment(s) ? s.condition === "replace" : s.level !== "enough");
-  const needLabel = (s) => (isEquipment(s) ? "needs replacing" : s.level === "out" ? "out" : "running low");
+  // A raw material's state comes only from its amount: 0 is out, at or below
+  // "running low at" is low. Blank means not counted, so nothing is assumed.
+  // (The table's own "level" column isn't used here any more.)
+  function stateOf(s) {
+    if (isEquipment(s)) return s.condition;
+    if (!hasAmount(s)) return "unknown";
+    if (s.amount === 0) return "out";
+    return s.low_at !== null && s.low_at !== undefined && s.amount <= s.low_at ? "low" : "enough";
+  }
+  const needsBuying = (s) => ["out", "low", "replace"].includes(stateOf(s));
+  const needLabel = (s) => ({ out: "out", low: "running low", replace: "needs replacing" })[stateOf(s)];
   const leftText = (s) => (!isEquipment(s) && hasAmount(s) && s.amount > 0 ? `${amountLabel(s.amount, s.unit)} left` : "");
   const expenseCategoryFor = (s) => (isEquipment(s) ? "equipment" : s.section === "packaging" ? "packaging" : "ingredients");
   // "Dec 12", or "Dec 12, 2025" when it isn't this year.
@@ -921,7 +929,7 @@ function start() {
   /* ---------- Shopping list ---------- */
   function renderShopping() {
     const box = $("#shopping");
-    const rank = (s) => (isEquipment(s) ? 2 : s.level === "out" ? 0 : 1);
+    const rank = (s) => ["out", "low", "replace"].indexOf(stateOf(s));
     const list = supplies.filter(needsBuying).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
     const status = h("p", { class: "status", role: "status" });
     const text = [`Shopping list (${dayLabel(manilaDay())})`,
@@ -944,8 +952,8 @@ function start() {
       list.length
         ? h("ul", { class: "shopping-list" }, list.map((s) => h("li", {},
           h("span", {}, s.name, leftText(s) ? h("span", { class: "left", text: ` · ${leftText(s)}` }) : null),
-          h("span", { class: `need ${isEquipment(s) ? "replace" : s.level}`, text: needLabel(s) }))))
-        : h("p", { class: "hint", text: "Nothing to buy right now. Anything you mark Running low, Out or Needs replacing shows up here." }),
+          h("span", { class: `need ${stateOf(s)}`, text: needLabel(s) }))))
+        : h("p", { class: "hint", text: "Nothing to buy right now. An ingredient shows up here when its amount is 0, or drops to the “Running low at” amount you set under Edit. So does equipment marked Needs replacing." }),
       list.length ? copy : null,
       status);
     box.hidden = false;
@@ -959,8 +967,7 @@ function start() {
     const saved = h("span", { class: "saved", "aria-live": "polite" });
 
     // Saves run one after another, so quick taps can't arrive out of order.
-    // Each save returns the saved row, because the database may change the
-    // level by itself (for example, an amount of 0 means Out).
+    // Each save returns the saved row, so the page shows what was really saved.
     let queue = Promise.resolve();
     const inOrder = (fn) => { queue = queue.then(fn, fn); return queue; };
     async function save(patch) {
@@ -971,22 +978,16 @@ function start() {
       return true;
     }
 
-    // Enough / Running low / Out, or Good / Needs replacing
-    const field = equip ? "condition" : "level";
-    const options = equip ? CONDITIONS : LEVELS;
-    const choices = Object.entries(options).map(([value, label]) => h("button", {
-      type: "button", class: `choice-button ${value}`, "aria-pressed": String(s[field] === value), text: label, "data-value": value,
+    // Equipment: Good / Needs replacing
+    const choices = !equip ? [] : Object.entries(CONDITIONS).map(([value, label]) => h("button", {
+      type: "button", class: `choice-button ${value}`, "aria-pressed": String(s.condition === value), text: label, "data-value": value,
       onclick: () => {
         if (row.dataset.state === value) return;
         show(value);
         saved.textContent = "";
         inOrder(async () => {
           if (row.dataset.state !== value) return; // a later tap replaced this one
-          const patch = { [field]: value };
-          // Keep the amount honest: "Out" means 0 left, and an amount of 0 isn't "Enough".
-          if (!equip && value === "out" && hasAmount(s) && s.amount > 0) patch.amount = 0;
-          if (!equip && value !== "out" && hasAmount(s) && s.amount === 0) patch.amount = null;
-          if (await save(patch)) saved.textContent = "Saved";
+          if (await save({ condition: value })) saved.textContent = "Saved";
           sync();
         });
       },
@@ -1025,18 +1026,28 @@ function start() {
         h("label", { for: amountInput.id, text: "Amount left" }), amountInput, unitSel, lowNote);
     }
 
+    // "Out", "Running low", or the amount it will be marked low at
+    function showNote() {
+      if (!lowNote) return;
+      const state = stateOf(s);
+      const hasLowAt = s.low_at !== null && s.low_at !== undefined;
+      lowNote.className = state === "out" || state === "low" ? `low-note need ${state}` : "low-note";
+      lowNote.textContent = state === "out" ? "Out" : state === "low" ? "Running low"
+        : hasLowAt ? `Running low at ${amountLabel(s.low_at, s.unit || "g")}` : "";
+    }
+
     // Show the saved state (after a save, or if a save failed).
     function sync() {
-      show(s[field]);
+      show(stateOf(s));
+      showNote();
       if (amountInput) {
         amountInput.value = hasAmount(s) ? String(s.amount) : "";
         if (s.unit) unitSel.value = s.unit;
-        lowNote.textContent = s.low_at !== null && s.low_at !== undefined ? `Running low at ${amountLabel(s.low_at, s.unit || unitSel.value)}` : "";
       }
       renderShopping();
     }
-    show(s[field]);
-    if (lowNote) lowNote.textContent = s.low_at !== null && s.low_at !== undefined ? `Running low at ${amountLabel(s.low_at, s.unit || "g")}` : "";
+    show(stateOf(s));
+    showNote();
 
     // Equipment: how many (blank means "not counted yet")
     let counter = null;
@@ -1125,7 +1136,7 @@ function start() {
       salesData = null; // sales totals need re-adding
       const after = equip ? "It’s back to “Good”."
         : howMuch !== null ? `Added ${amountLabel(howMuch, unit)} to what’s left.`
-          : `It’s back to “Enough”.${hasAmount(s) ? " Type in the new amount left when you can." : ""}`;
+          : "Type in the new amount left when you can.";
       loadSupplies({ message: `Saved ${peso(amount)} for ${s.name} to Expenses. ${after}` });
     });
 
@@ -1207,7 +1218,7 @@ function start() {
       h("div", { class: "supply-head" }, h("h3", { text: s.name }), counter),
       s.notes && h("p", { class: "supply-notes", text: s.notes }),
       amountRow,
-      h("div", { class: "choices", role: "group", "aria-label": equip ? `Condition of ${s.name}` : `How much ${s.name} is left` }, choices),
+      equip && h("div", { class: "choices", role: "group", "aria-label": `Condition of ${s.name}` }, choices),
       lastLine,
       h("div", { class: "supply-actions" }, buyOpen, editOpen, saved),
       buyForm, editForm, msg,
@@ -1269,7 +1280,7 @@ function start() {
     button.disabled = false;
     if (error) { setStatus(status, dbMessage(error), true); return; }
     closeAdd();
-    const after = equip ? "" : amount === 0 ? " It’s marked Out." : amount === null ? " It starts at “Enough”; tap to change it." : "";
+    const after = equip ? "" : amount === 0 ? " It’s marked Out." : amount === null ? " Type in the amount left when you can." : "";
     loadSupplies({ message: `Added ${name} to ${SECTIONS[section]}.${after}` });
   });
 }
