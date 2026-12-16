@@ -36,11 +36,14 @@ password-protected dashboard.
 - Expense log, plus CSV downloads of orders and expenses for bookkeeping.
 - Each soap's price is saved on the order when it's confirmed, so later price
   changes don't rewrite past sales.
-- Supplies list of raw materials and equipment. Each raw material is one tap:
-  enough, running low or out. Equipment has a count and a "needs replacing"
+- Supplies list of raw materials and equipment. Each raw material has the
+  amount left (g, kg, ml, L or pcs) and a level: enough, running low or out.
+  The level follows the amount (0 means out; an optional "running low at"
+  amount marks it running low), or can be tapped by hand. Equipment has a count and a "needs replacing"
   flag. Anything low, out or worn appears on a shopping list that can be copied.
-- "Bought it" records the purchase as an expense linked to the item, puts the
-  item back to "enough", and shows when, where and for how much it was last bought.
+- "Bought it" records the purchase as an expense linked to the item, adds the
+  amount bought to what's left, and shows when, where and for how much it was
+  last bought.
 
 ## How it's built
 
@@ -65,6 +68,7 @@ supabase/          SQL that builds the database
   03_test_order.sql
   04_business_tools.sql  payments, delivery, order sources, expenses
   05_supplies.sql        raw materials and equipment, linked to expenses
+  06_supply_amounts.sql  amounts left and amounts bought
 ```
 
 ## Security design

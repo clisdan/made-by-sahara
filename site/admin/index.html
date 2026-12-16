@@ -107,7 +107,7 @@
       <!-- Supplies -->
       <div id="supplies-panel" role="tabpanel" aria-labelledby="tab-supplies" hidden>
         <div class="toolbar">
-          <p class="hint toolbar-hint">Tap how much is left. Changes save by themselves.</p>
+          <p class="hint toolbar-hint">Type how much is left, or just tap a button. Changes save by themselves.</p>
           <button class="button primary small" id="supply-add-open" type="button" aria-expanded="false" aria-controls="supply-add">+ Add item</button>
         </div>
 
@@ -121,6 +121,13 @@
             <div>
               <label for="sa-section">Section</label>
               <select id="sa-section" name="section"></select>
+            </div>
+            <div data-material-only>
+              <label for="sa-amount">How much do you have <span class="optional">(optional)</span></label>
+              <div class="amount-pair">
+                <input id="sa-amount" name="amount" type="number" inputmode="decimal" min="0" step="any">
+                <select id="sa-unit" name="unit" aria-label="Unit"></select>
+              </div>
             </div>
             <div data-equipment-only hidden>
               <label for="sa-qty">How many <span class="optional">(optional)</span></label>

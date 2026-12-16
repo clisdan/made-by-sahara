@@ -1,7 +1,7 @@
 // Made by Sahara: order, stock, supplies, sales and expenses dashboard.
 // Uses supabase-js (vendor/) for sign-in and for reading/updating tables.
 // What a signed-in person may see or change is decided by the database rules
-// in supabase/01_setup.sql, 04_business_tools.sql and 05_supplies.sql, not by this page.
+// in supabase/01_setup.sql and 04 to 06, not by this page.
 
 const $ = (selector) => document.querySelector(selector);
 const config = window.SAHARA_SHOP || {};
@@ -81,6 +81,9 @@ const SECTIONS = {
 };
 const LEVELS = { enough: "Enough", low: "Running low", out: "Out" };
 const CONDITIONS = { good: "Good", replace: "Needs replacing" };
+const UNITS = ["g", "kg", "ml", "L", "pcs"];
+// "1,500 g", "2.5 L"
+const amountLabel = (n, unit) => `${Number(n).toLocaleString("en-PH", { maximumFractionDigits: 2 })} ${unit}`;
 
 const ORDER_FIELDS = "id, created_at, customer_name, contact, area, notes, status, source, delivery_fee_php, admin_notes, "
   + "payment_method, amount_paid_php, paid_on, payment_ref, courier, tracking_no, shipped_on, "
@@ -90,6 +93,9 @@ const ORDER_FIELDS = "id, created_at, customer_name, contact, area, notes, statu
 function dbMessage(error) {
   const text = error?.message || String(error);
   if (/supplies_name_key/.test(text)) return "That name is already on the list.";
+  if (/does not exist|schema cache|Could not find the/i.test(text) && /amount|low_at|unit/i.test(text) && !/amount_php|amount_paid/.test(text)) {
+    return "The database needs the supply amounts update (supabase/06_supply_amounts.sql). Run it in Supabase, then reload.";
+  }
   if (/does not exist|schema cache|Could not find the/i.test(text) && /suppl/i.test(text)) {
     return "The database needs the supplies update (supabase/05_supplies.sql). Run it in Supabase, then reload.";
   }
@@ -756,9 +762,10 @@ function start() {
   $("#download-expenses").addEventListener("click", async () => {
     const data = await currentSalesData();
     if (!data) return;
-    const rows = [["Date", "What it was for", "Category", "Where from", "Amount (PHP)", "Notes"]];
+    const rows = [["Date", "What it was for", "Category", "Where from", "Amount (PHP)", "Amount bought", "Notes"]];
     for (const e of [...data.expenses].reverse()) {
-      rows.push([e.spent_on, e.item, CATEGORY[e.category] || e.category, e.supplier || "", Number(e.amount_php), e.notes || ""]);
+      rows.push([e.spent_on, e.item, CATEGORY[e.category] || e.category, e.supplier || "", Number(e.amount_php),
+        e.bought_amount ? amountLabel(e.bought_amount, e.bought_unit) : "", e.notes || ""]);
     }
     downloadCsv(`sahara-expenses-${data.month}.csv`, rows);
     setStatus($("#sales-status"), `Downloaded ${data.expenses.length} expense${data.expenses.length === 1 ? "" : "s"}.`);
@@ -846,26 +853,40 @@ function start() {
         h("span", { class: "expense-amount", text: peso(e.amount_php) })),
       h("div", { class: "expense-meta" },
         h("span", { class: "tag", text: CATEGORY[e.category] || e.category }),
+        e.bought_amount && h("span", { text: amountLabel(e.bought_amount, e.bought_unit) }),
         e.supplier && h("span", { text: e.supplier }),
         e.notes && h("span", { class: "expense-notes", text: e.notes }),
         del));
   }
 
   /* =====================================================================
-     Supplies: raw materials (enough / running low / out) and equipment
-     (how many, good / needs replacing). "Bought it" records an expense
-     linked to the item, and the database puts the item back to Enough/Good.
+     Supplies: raw materials (amount left, and enough / running low / out)
+     and equipment (how many, good / needs replacing). "Bought it" records an
+     expense linked to the item; the database then restocks the item and adds
+     the amount bought (supabase/05_supplies.sql + 06_supply_amounts.sql).
      ===================================================================== */
   let supplies = [];
   let lastBought = new Map(); // supply id -> its newest linked expense
   let suppliesTicket = 0;
 
   const isEquipment = (s) => s.kind === "equipment";
+  const hasAmount = (s) => s.amount !== null && s.amount !== undefined;
   const needsBuying = (s) => (isEquipment(s) ? s.condition === "replace" : s.level !== "enough");
   const needLabel = (s) => (isEquipment(s) ? "needs replacing" : s.level === "out" ? "out" : "running low");
+  const leftText = (s) => (!isEquipment(s) && hasAmount(s) && s.amount > 0 ? `${amountLabel(s.amount, s.unit)} left` : "");
   const expenseCategoryFor = (s) => (isEquipment(s) ? "equipment" : s.section === "packaging" ? "packaging" : "ingredients");
   // "Dec 12", or "Dec 12, 2025" when it isn't this year.
   const dateLabel = (ymd) => (ymd.slice(0, 4) === manilaDay().slice(0, 4) ? dayLabel(ymd) : `${dayLabel(ymd)}, ${ymd.slice(0, 4)}`);
+  // A typed amount: null when blank, NaN when it isn't a usable number, else rounded to 2 decimals.
+  function readAmount(input) {
+    if (input.validity.badInput) return NaN;
+    const raw = input.value.trim();
+    if (raw === "") return null;
+    const n = Math.round(Number(raw) * 100) / 100;
+    return n >= 0 && n < 1e8 ? n : NaN;
+  }
+  const unitPicker = (id, selected, label) => h("select", { id, "aria-label": label },
+    UNITS.map((u) => h("option", { value: u, text: u, selected: u === selected })));
 
   async function loadSupplies({ message = "" } = {}) {
     const status = $("#supplies-status");
@@ -873,7 +894,7 @@ function start() {
     if (!supplies.length) setStatus(status, "Loading supplies…");
     const [list, bought] = await Promise.all([
       db.from("supplies").select("*").order("name"),
-      db.from("expenses").select("supply_id, spent_on, amount_php, supplier")
+      db.from("expenses").select("supply_id, spent_on, amount_php, supplier, bought_amount, bought_unit")
         .not("supply_id", "is", null)
         .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
     ]);
@@ -903,7 +924,8 @@ function start() {
     const rank = (s) => (isEquipment(s) ? 2 : s.level === "out" ? 0 : 1);
     const list = supplies.filter(needsBuying).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
     const status = h("p", { class: "status", role: "status" });
-    const text = [`Shopping list (${dayLabel(manilaDay())})`, ...list.map((s) => `• ${s.name} (${needLabel(s)})`)].join("\n");
+    const text = [`Shopping list (${dayLabel(manilaDay())})`,
+      ...list.map((s) => `• ${s.name} (${[needLabel(s), leftText(s)].filter(Boolean).join(", ")})`)].join("\n");
     const copy = h("button", {
       class: "button small", type: "button", text: "Copy list",
       onclick: async () => {
@@ -921,7 +943,7 @@ function start() {
       h("h2", { id: "shopping-title", text: list.length ? `Shopping list (${list.length})` : "Shopping list" }),
       list.length
         ? h("ul", { class: "shopping-list" }, list.map((s) => h("li", {},
-          h("span", { text: s.name }),
+          h("span", {}, s.name, leftText(s) ? h("span", { class: "left", text: ` · ${leftText(s)}` }) : null),
           h("span", { class: `need ${isEquipment(s) ? "replace" : s.level}`, text: needLabel(s) }))))
         : h("p", { class: "hint", text: "Nothing to buy right now. Anything you mark Running low, Out or Needs replacing shows up here." }),
       list.length ? copy : null,
@@ -937,12 +959,14 @@ function start() {
     const saved = h("span", { class: "saved", "aria-live": "polite" });
 
     // Saves run one after another, so quick taps can't arrive out of order.
+    // Each save returns the saved row, because the database may change the
+    // level by itself (for example, an amount of 0 means Out).
     let queue = Promise.resolve();
     const inOrder = (fn) => { queue = queue.then(fn, fn); return queue; };
     async function save(patch) {
-      const { error } = await db.from("supplies").update(patch).eq("id", s.id);
+      const { data, error } = await db.from("supplies").update(patch).eq("id", s.id).select().single();
       if (error) { setStatus(msg, dbMessage(error), true); return false; }
-      Object.assign(s, patch);
+      Object.assign(s, data);
       setStatus(msg, "");
       return true;
     }
@@ -958,8 +982,12 @@ function start() {
         saved.textContent = "";
         inOrder(async () => {
           if (row.dataset.state !== value) return; // a later tap replaced this one
-          if (await save({ [field]: value })) { saved.textContent = "Saved"; renderShopping(); }
-          else show(s[field]);
+          const patch = { [field]: value };
+          // Keep the amount honest: "Out" means 0 left, and an amount of 0 isn't "Enough".
+          if (!equip && value === "out" && hasAmount(s) && s.amount > 0) patch.amount = 0;
+          if (!equip && value !== "out" && hasAmount(s) && s.amount === 0) patch.amount = null;
+          if (await save(patch)) saved.textContent = "Saved";
+          sync();
         });
       },
     }));
@@ -967,7 +995,48 @@ function start() {
       row.dataset.state = value;
       for (const b of choices) b.setAttribute("aria-pressed", String(b.dataset.value === value));
     }
+
+    // Raw materials: how much is left (blank means "not counted")
+    let amountRow = null, amountInput = null, unitSel = null, lowNote = null;
+    if (!equip) {
+      amountInput = h("input", {
+        id: `am-${s.id}`, type: "number", inputMode: "decimal", min: "0", step: "any", placeholder: "?",
+        value: hasAmount(s) ? String(s.amount) : "",
+      });
+      unitSel = unitPicker(`un-${s.id}`, s.unit || "g", `Unit for ${s.name}`);
+      lowNote = h("span", { class: "low-note" });
+      const saveAmount = () => {
+        const n = readAmount(amountInput);
+        if (Number.isNaN(n)) {
+          amountInput.value = hasAmount(s) ? String(s.amount) : "";
+          setStatus(msg, "The amount must be a number, for example 500 or 1.5.", true);
+          return;
+        }
+        saved.textContent = "";
+        inOrder(async () => {
+          if (await save({ amount: n, unit: unitSel.value })) saved.textContent = "Saved";
+          sync();
+        });
+      };
+      amountInput.addEventListener("change", saveAmount);
+      amountInput.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); amountInput.blur(); } });
+      unitSel.addEventListener("change", saveAmount);
+      amountRow = h("div", { class: "amount-row" },
+        h("label", { for: amountInput.id, text: "Amount left" }), amountInput, unitSel, lowNote);
+    }
+
+    // Show the saved state (after a save, or if a save failed).
+    function sync() {
+      show(s[field]);
+      if (amountInput) {
+        amountInput.value = hasAmount(s) ? String(s.amount) : "";
+        if (s.unit) unitSel.value = s.unit;
+        lowNote.textContent = s.low_at !== null && s.low_at !== undefined ? `Running low at ${amountLabel(s.low_at, s.unit || unitSel.value)}` : "";
+      }
+      renderShopping();
+    }
     show(s[field]);
+    if (lowNote) lowNote.textContent = s.low_at !== null && s.low_at !== undefined ? `Running low at ${amountLabel(s.low_at, s.unit || "g")}` : "";
 
     // Equipment: how many (blank means "not counted yet")
     let counter = null;
@@ -999,35 +1068,45 @@ function start() {
     const last = lastBought.get(s.id);
     const lastLine = last && h("p", {
       class: "last-bought",
-      text: `Last bought ${dateLabel(last.spent_on)} · ${peso(last.amount_php)}${last.supplier ? ` · ${last.supplier}` : ""}`,
+      text: [`Last bought ${dateLabel(last.spent_on)}`,
+        last.bought_amount ? amountLabel(last.bought_amount, last.bought_unit) : null,
+        peso(last.amount_php), last.supplier].filter(Boolean).join(" · "),
     });
 
     /* "Bought it": record the purchase as an expense */
     const buy = {
       date: h("input", { id: `bd-${s.id}`, type: "date", value: manilaDay() }),
       amount: h("input", { id: `ba-${s.id}`, type: "number", inputMode: "decimal", min: "0", step: "0.01" }),
+      howMuch: !equip && h("input", { id: `bq-${s.id}`, type: "number", inputMode: "decimal", min: "0", step: "any" }),
+      howMuchUnit: !equip && unitPicker(`bu-${s.id}`, s.unit || "g", "Unit bought"),
       supplier: h("input", { id: `bs-${s.id}`, maxLength: 120, autocomplete: "off", value: last?.supplier ?? "" }),
-      notes: h("input", { id: `bn-${s.id}`, maxLength: 500, autocomplete: "off", placeholder: "e.g. 1 L, or 2 kg" }),
+      notes: h("input", { id: `bn-${s.id}`, maxLength: 500, autocomplete: "off" }),
     };
-    const field2 = (input, label, extra = "") => h("div", { class: extra || null },
-      h("label", { for: input.id }, label, input === buy.supplier || input === buy.notes ? h("span", { class: "optional", text: " (optional)" }) : null),
-      input);
+    const optional = () => h("span", { class: "optional", text: " (optional)" });
+    const field2 = (input, label, isOptional = false) => h("div", {},
+      h("label", { for: input.id }, label, isOptional ? optional() : null), input);
     const buySave = h("button", { class: "button primary", type: "submit", text: "Save to expenses" });
     const buyForm = h("form", { class: "inline-form", novalidate: true, hidden: true, "aria-label": `Record buying ${s.name}` },
       h("div", { class: "form-grid" },
         field2(buy.date, "Date"),
         field2(buy.amount, "Amount paid (PHP)"),
-        field2(buy.supplier, "Where from"),
-        field2(buy.notes, "Notes")),
+        !equip && h("div", { class: "wide" },
+          h("label", { for: buy.howMuch.id }, "How much did you buy", optional()),
+          h("div", { class: "amount-pair" }, buy.howMuch, buy.howMuchUnit)),
+        field2(buy.supplier, "Where from", true),
+        field2(buy.notes, "Notes", true)),
       h("div", { class: "actions" }, buySave, h("button", { class: "button", type: "button", text: "Cancel", onclick: () => toggle(buyForm, false) })));
     buyForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const raw = buy.amount.value.trim();
       const amount = Math.round(Number(raw) * 100) / 100;
+      const howMuch = equip ? null : readAmount(buy.howMuch);
       let problem = "";
       if (!buy.date.value) problem = "Please choose the date.";
       else if (buy.amount.validity.badInput || raw === "" || !(amount >= 0)) problem = "Please enter what you paid, for example 450 or 449.50.";
+      else if (Number.isNaN(howMuch) || howMuch === 0) problem = "How much you bought should be a number above 0, or leave it empty.";
       if (problem) { setStatus(msg, problem, true); return; }
+      const unit = howMuch === null ? null : buy.howMuchUnit.value;
       buySave.disabled = true;
       setStatus(msg, "Saving…");
       const { error } = await db.from("expenses").insert({
@@ -1038,22 +1117,29 @@ function start() {
         supplier: buy.supplier.value.trim() || null,
         notes: buy.notes.value.trim() || null,
         supply_id: s.id,
+        bought_amount: howMuch,
+        bought_unit: unit,
       });
       buySave.disabled = false;
       if (error) { setStatus(msg, dbMessage(error), true); return; }
       salesData = null; // sales totals need re-adding
-      loadSupplies({ message: `Saved ${peso(amount)} for ${s.name} to Expenses. It’s back to “${equip ? "Good" : "Enough"}”.` });
+      const after = equip ? "It’s back to “Good”."
+        : howMuch !== null ? `Added ${amountLabel(howMuch, unit)} to what’s left.`
+          : `It’s back to “Enough”.${hasAmount(s) ? " Type in the new amount left when you can." : ""}`;
+      loadSupplies({ message: `Saved ${peso(amount)} for ${s.name} to Expenses. ${after}` });
     });
 
-    /* Edit: rename, move to another section, notes, or remove */
+    /* Edit: rename, move to another section, "running low at", notes, or remove */
     const edit = {
       name: h("input", { id: `en-${s.id}`, maxLength: 80, autocomplete: "off", value: s.name }),
       section: !equip && h("select", { id: `es-${s.id}` },
         Object.entries(SECTIONS).filter(([key]) => key !== "equipment")
           .map(([value, label]) => h("option", { value, text: label, selected: value === s.section }))),
+      lowAt: !equip && h("input", { id: `el-${s.id}`, type: "number", inputMode: "decimal", min: "0", step: "any", value: s.low_at ?? "" }),
       notes: h("textarea", { id: `eo-${s.id}`, rows: 2, maxLength: 300 }),
     };
     edit.notes.value = s.notes || "";
+    const lowAtUnit = h("span", { class: "unit-text" });
     const editSave = h("button", { class: "button primary", type: "submit", text: "Save changes" });
     const remove = h("button", {
       class: "link-button", type: "button", text: "Remove from list",
@@ -1070,7 +1156,11 @@ function start() {
       h("div", { class: "form-grid" },
         h("div", { class: "wide" }, h("label", { for: edit.name.id, text: "Name" }), edit.name),
         edit.section && h("div", {}, h("label", { for: edit.section.id, text: "Section" }), edit.section),
-        h("div", { class: "wide" }, h("label", { for: edit.notes.id }, "Notes", h("span", { class: "optional", text: " (optional)" })), edit.notes)),
+        edit.lowAt && h("div", {},
+          h("label", { for: edit.lowAt.id }, "Running low at", optional()),
+          h("div", { class: "amount-pair" }, edit.lowAt, lowAtUnit)),
+        edit.lowAt && h("p", { class: "hint wide form-hint", text: "When the amount left drops to this, it’s marked Running low by itself." }),
+        h("div", { class: "wide" }, h("label", { for: edit.notes.id }, "Notes", optional()), edit.notes)),
       h("div", { class: "actions" }, editSave,
         h("button", { class: "button", type: "button", text: "Cancel", onclick: () => toggle(editForm, false) }), remove));
     editForm.addEventListener("submit", async (event) => {
@@ -1079,6 +1169,12 @@ function start() {
       if (!name) { setStatus(msg, "Please enter a name.", true); return; }
       const patch = { name, notes: edit.notes.value.trim() || null };
       if (edit.section) patch.section = edit.section.value;
+      if (edit.lowAt) {
+        const lowAt = readAmount(edit.lowAt);
+        if (Number.isNaN(lowAt)) { setStatus(msg, "“Running low at” must be a number, for example 200, or left empty.", true); return; }
+        patch.low_at = lowAt;
+        if (lowAt !== null && !s.unit) patch.unit = unitSel.value;
+      }
       editSave.disabled = true;
       setStatus(msg, "Saving…");
       const { error } = await db.from("supplies").update(patch).eq("id", s.id);
@@ -1096,12 +1192,21 @@ function start() {
         button.setAttribute("aria-expanded", String(!f.hidden));
       }
       setStatus(msg, "");
-      if (open) form.querySelector(form === buyForm ? `#ba-${s.id}` : `#en-${s.id}`).focus();
+      if (!open) return;
+      if (!equip) {
+        // Amounts must use the item's unit once it has one.
+        const unit = s.unit || unitSel.value;
+        buy.howMuchUnit.value = unit;
+        buy.howMuchUnit.disabled = Boolean(s.unit);
+        lowAtUnit.textContent = unit;
+      }
+      form.querySelector(form === buyForm ? `#ba-${s.id}` : `#en-${s.id}`).focus();
     }
 
     row.append(...[
       h("div", { class: "supply-head" }, h("h3", { text: s.name }), counter),
       s.notes && h("p", { class: "supply-notes", text: s.notes }),
+      amountRow,
       h("div", { class: "choices", role: "group", "aria-label": equip ? `Condition of ${s.name}` : `How much ${s.name} is left` }, choices),
       lastLine,
       h("div", { class: "supply-actions" }, buyOpen, editOpen, saved),
@@ -1114,13 +1219,18 @@ function start() {
   const addForm = $("#supply-add");
   const addOpen = $("#supply-add-open");
   addForm.elements.section.replaceChildren(...Object.entries(SECTIONS).map(([value, label]) => h("option", { value, text: label })));
-  const showQty = () => { addForm.querySelector("[data-equipment-only]").hidden = addForm.elements.section.value !== "equipment"; };
-  addForm.elements.section.addEventListener("change", showQty);
+  addForm.elements.unit.replaceChildren(...UNITS.map((u) => h("option", { value: u, text: u })));
+  const showKindFields = () => {
+    const equip = addForm.elements.section.value === "equipment";
+    addForm.querySelector("[data-equipment-only]").hidden = !equip;
+    addForm.querySelector("[data-material-only]").hidden = equip;
+  };
+  addForm.elements.section.addEventListener("change", showKindFields);
 
   addOpen.addEventListener("click", () => {
     if (addForm.hidden) {
       addForm.reset();
-      showQty();
+      showKindFields();
       setStatus($("#supply-add-status"), "");
       addForm.hidden = false;
       addOpen.setAttribute("aria-expanded", "true");
@@ -1140,22 +1250,26 @@ function start() {
     const f = addForm.elements;
     const name = f.name.value.trim().replace(/\s+/g, " ");
     const section = f.section.value;
+    const equip = section === "equipment";
     const rawQty = f.qty.value.trim();
     const qty = rawQty === "" ? null : Math.round(Number(rawQty));
+    const amount = equip ? null : readAmount(f.amount);
     let problem = "";
     if (!name) problem = "Please enter a name.";
-    else if (section === "equipment" && (f.qty.validity.badInput || (qty !== null && !(qty >= 0 && qty <= 999)))) problem = "How many should be a number from 0 to 999.";
+    else if (equip && (f.qty.validity.badInput || (qty !== null && !(qty >= 0 && qty <= 999)))) problem = "How many should be a number from 0 to 999.";
+    else if (!equip && Number.isNaN(amount)) problem = "The amount must be a number, for example 500 or 1.5.";
     if (problem) { setStatus(status, problem, true); return; }
 
     const button = addForm.querySelector('button[type="submit"]');
     button.disabled = true;
     setStatus(status, "Saving…");
-    const { error } = await db.from("supplies").insert(section === "equipment"
+    const { error } = await db.from("supplies").insert(equip
       ? { kind: "equipment", section, name, qty, condition: "good" }
-      : { kind: "material", section, name, level: "enough" });
+      : { kind: "material", section, name, level: "enough", amount, unit: f.unit.value });
     button.disabled = false;
     if (error) { setStatus(status, dbMessage(error), true); return; }
     closeAdd();
-    loadSupplies({ message: `Added ${name} to ${SECTIONS[section]}.${section === "equipment" ? "" : " It starts at “Enough”; tap to change it."}` });
+    const after = equip ? "" : amount === 0 ? " It’s marked Out." : amount === null ? " It starts at “Enough”; tap to change it." : "";
+    loadSupplies({ message: `Added ${name} to ${SECTIONS[section]}.${after}` });
   });
 }

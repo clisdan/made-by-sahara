@@ -193,6 +193,16 @@ label.check { margin-top: .5rem; font-weight: 600; }
 .inline-form { display: grid; gap: .7rem; padding: .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 .inline-form .form-grid { margin: 0; }
 .inline-form .actions .link-button { margin-left: auto; }
+.amount-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; }
+.amount-row label { margin: 0; font-size: .88rem; }
+.amount-row input { width: 6.5rem; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount-row select, .amount-pair select { width: auto; flex: none; }
+.amount-pair { display: flex; gap: .4rem; }
+.amount-pair input { flex: 1 1 auto; }
+.unit-text { align-self: center; font-weight: 600; }
+.low-note { color: var(--soft-ink); font-size: .82rem; }
+.form-hint { margin: -.3rem 0 0; }
+.shopping-list .left { color: var(--soft-ink); font-weight: 400; font-size: .88rem; }
 
 @media (max-width: 600px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
