@@ -247,7 +247,7 @@
           <div class="buy-row">
             <div class="qty" role="group" aria-label="Amount">
               <button type="button" class="qty-btn" data-qty="-1" aria-label="One less">−</button>
-              <output class="qty-value" aria-live="polite">1</output>
+              <input class="qty-value" type="number" inputmode="numeric" min="1" max="99" step="1" value="1" aria-label="How many bars">
               <button type="button" class="qty-btn" data-qty="1" aria-label="One more">+</button>
             </div>
             <button class="button button-cart" type="button" id="add-to-cart">Add to cart</button>

@@ -103,7 +103,7 @@ if (typeof soapDialog?.showModal === "function") {
       return item;
     }));
     qty = 1;
-    qtyValue.textContent = "1";
+    qtyValue.value = "1";
     cartStatusText.textContent = "";
     viewCartInline.hidden = true;
     applySoldOut(soap);
@@ -114,7 +114,7 @@ if (typeof soapDialog?.showModal === "function") {
   function applySoldOut(soap) {
     const soldOut = Boolean(window.saharaSoldOut?.has(soap.slug));
     addButton.disabled = soldOut;
-    soapDialog.querySelectorAll("[data-qty]").forEach((b) => { b.disabled = soldOut; });
+    soapDialog.querySelectorAll("[data-qty], .qty-value").forEach((b) => { b.disabled = soldOut; });
     addButton.textContent = soldOut ? "Sold out for now" : "Add to cart";
     if (soldOut) cartStatusText.textContent = "Message us on Instagram to ask when it’s back.";
   }
@@ -191,6 +191,14 @@ if (typeof soapDialog?.showModal === "function") {
 
   /* ---------- Cart (kept in this browser only; no prices, no payment) ---------- */
   const CART_KEY = "sahara-cart-v1";
+  const MAX_QTY = 99; // the most of one soap per order request (the database allows 1 to 99)
+  const TOO_MANY = `${MAX_QTY} is the most per soap here. For a bigger order, message us on Instagram.`;
+  // A typed amount as a whole number, or null if it isn't a number.
+  function readQty(text) {
+    const t = String(text).trim();
+    if (!/^\d{1,6}$/.test(t)) return null;
+    return Number(t);
+  }
   const cartDialog = document.querySelector(".cart-dialog");
   const cartList = cartDialog.querySelector(".cart-list");
   const cartEmpty = cartDialog.querySelector(".cart-empty");
@@ -234,7 +242,22 @@ if (typeof soapDialog?.showModal === "function") {
       q.className = "qty"; q.setAttribute("role", "group"); q.setAttribute("aria-label", `${s.name} amount`);
       const minus = Object.assign(document.createElement("button"), { type: "button", className: "qty-btn", textContent: "−" });
       minus.setAttribute("aria-label", `One less ${s.name}`);
-      const val = Object.assign(document.createElement("output"), { className: "qty-value", textContent: cart[s.slug] });
+      const val = Object.assign(document.createElement("input"), {
+        className: "qty-value", type: "number", inputMode: "numeric", min: "1", max: String(MAX_QTY), step: "1", value: String(cart[s.slug]),
+      });
+      val.setAttribute("aria-label", `How many ${s.name}`);
+      // Typed amounts are saved when the person leaves the box or presses Enter.
+      // 0 removes the soap; blank or nonsense goes back to the amount before.
+      const commit = () => {
+        const n = readQty(val.value);
+        const keepFocus = document.activeElement === val;
+        if (n === null || n < 0) { val.value = String(cart[s.slug]); return; }
+        if (n === cart[s.slug]) { val.value = String(n); return; }
+        setQty(s.slug, n, keepFocus && n > 0 ? `How many ${s.name}` : null);
+        if (n > MAX_QTY) cartCopyStatus.textContent = TOO_MANY;
+      };
+      val.addEventListener("change", commit);
+      val.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); commit(); } });
       const plus = Object.assign(document.createElement("button"), { type: "button", className: "qty-btn", textContent: "+" });
       plus.setAttribute("aria-label", `One more ${s.name}`);
       minus.addEventListener("click", () => setQty(s.slug, cart[s.slug] - 1, `One less ${s.name}`));
@@ -250,26 +273,49 @@ if (typeof soapDialog?.showModal === "function") {
     cartCopyStatus.textContent = "";
   }
   function setQty(slug, value, refocusLabel) {
-    if (value > 0) cart[slug] = Math.min(99, value); else delete cart[slug];
+    const focusWasInList = cartList.contains(document.activeElement);
+    if (value > 0) cart[slug] = Math.min(MAX_QTY, value); else delete cart[slug];
     save();
     renderCart();
-    // keep keyboard focus on the same control after re-rendering
+    // Keep keyboard focus on the same control after re-rendering. If the person
+    // had already moved on (tapped somewhere else), leave their focus alone.
     const again = refocusLabel && cartList.querySelector(`[aria-label="${refocusLabel}"]`);
-    (again || cartDialog.querySelector(".cart-close")).focus();
+    if (again) again.focus();
+    else if (focusWasInList) cartDialog.querySelector(".cart-close").focus();
   }
+
+  // The amount box in the soap window: typing updates the amount; leaving the box
+  // tidies it (blank or nonsense goes back to the amount before, more than 99 becomes 99).
+  qtyValue.addEventListener("input", () => {
+    const n = readQty(qtyValue.value);
+    if (n !== null && n >= 1) qty = Math.min(MAX_QTY, n);
+  });
+  function tidyQty() {
+    const n = readQty(qtyValue.value);
+    if (n !== null) qty = Math.max(1, Math.min(MAX_QTY, n)); // blank or nonsense keeps the last good amount
+    if (n !== null && n > MAX_QTY) cartStatusText.textContent = TOO_MANY;
+    qtyValue.value = String(qty);
+  }
+  qtyValue.addEventListener("change", tidyQty);
+  qtyValue.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); tidyQty(); } });
 
   for (const button of soapDialog.querySelectorAll("[data-qty]")) {
     button.addEventListener("click", () => {
-      qty = Math.max(1, Math.min(99, qty + Number(button.dataset.qty)));
-      qtyValue.textContent = qty;
+      qty = Math.max(1, Math.min(MAX_QTY, qty + Number(button.dataset.qty)));
+      qtyValue.value = String(qty);
     });
   }
   addButton.addEventListener("click", () => {
+    tidyQty();
     const soap = soaps[current];
-    cart[soap.slug] = Math.min(99, (cart[soap.slug] || 0) + qty);
+    const before = cart[soap.slug] || 0;
+    cart[soap.slug] = Math.min(MAX_QTY, before + qty);
+    const added = cart[soap.slug] - before;
     save();
     renderCart();
-    cartStatusText.textContent = `Added ${qty} ${soap.name} to your cart.`;
+    cartStatusText.textContent = added < qty
+      ? `Your cart now has ${MAX_QTY} ${soap.name}, the most per soap here. For a bigger order, message us on Instagram.`
+      : `Added ${qty} ${soap.name} to your cart.`;
     viewCartInline.textContent = `View cart (${total()})`;
     viewCartInline.hidden = false;
     addButton.classList.remove("is-added");

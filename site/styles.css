@@ -173,7 +173,12 @@ dialog::backdrop { background: #2d1a12aa; backdrop-filter: blur(5px); }
 .buy-row, .dialog-actions { flex-wrap: wrap; gap: .55rem; margin-top: .65rem; }
 .qty { background: var(--paper); }
 .qty-btn { width: 44px; height: 44px; background: transparent; border: 0; border-radius: 50%; font-size: 1.15rem; }
-.qty-value { min-width: 2ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.qty-value { width: 2.9rem; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fffaf4; color: inherit;
+  font-family: inherit; font-weight: 600; font-size: 16px; /* 16px stops iPhones zooming in when tapped */ line-height: 1; text-align: center; font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield; appearance: textfield; }
+.qty-value::-webkit-inner-spin-button, .qty-value::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.qty-value:hover { border-color: var(--tan); }
+.qty-value:disabled { opacity: .5; }
 .nav-button:hover, .dialog-close:hover, .qty-btn:hover, .cart-button:hover { background: var(--sand); }
 .text-button { min-height: 44px; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: .24em; color: var(--clay); }
 .cart-status, .copy-status { margin-top: .45rem; font-size: .88rem; }
