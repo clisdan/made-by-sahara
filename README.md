@@ -13,7 +13,7 @@ password-protected dashboard.
 - Catalogue of nine soaps with real shop photos.
 - 3D preview of each hand-cut bar that you can drag or turn with the arrow keys,
   drawn on a plain 2D canvas with no 3D library.
-- Cart that is saved between visits.
+- Cart that is saved between visits. Amounts can be typed in or changed with + and −.
 - Order request form that saves straight to the database. No payment is taken
   online: the shop replies to confirm availability, delivery and the total.
 - Instagram fallback: the cart builds a message to copy and send by DM.
@@ -36,6 +36,11 @@ password-protected dashboard.
 - Expense log, plus CSV downloads of orders and expenses for bookkeeping.
 - Each soap's price is saved on the order when it's confirmed, so later price
   changes don't rewrite past sales.
+- Supplies list of raw materials and equipment. Each raw material is one tap:
+  enough, running low or out. Equipment has a count and a "needs replacing"
+  flag. Anything low, out or worn appears on a shopping list that can be copied.
+- "Bought it" records the purchase as an expense linked to the item, puts the
+  item back to "enough", and shows when, where and for how much it was last bought.
 
 ## How it's built
 
@@ -59,6 +64,7 @@ supabase/          SQL that builds the database
   02_add_admins.sql
   03_test_order.sql
   04_business_tools.sql  payments, delivery, order sources, expenses
+  05_supplies.sql        raw materials and equipment, linked to expenses
 ```
 
 ## Security design
@@ -72,7 +78,7 @@ itself enforces every rule:
   on how many requests can arrive at once) and `soap_availability` (in stock or
   not, with no numbers and no prices).
 - Only signed-in users listed in the `admins` table can read orders, record
-  sales and expenses, or change stock. Public sign-up is turned off.
+  sales, expenses and supplies, or change stock. Public sign-up is turned off.
 - Orders typed in by the shop go through `admin_add_order`, which checks that
   the person is an admin and saves the whole order or nothing at all.
 - The site contains only the **publishable** key, which is meant to be public.

@@ -1,7 +1,7 @@
-// Made by Sahara: order, stock, sales and expenses dashboard.
+// Made by Sahara: order, stock, supplies, sales and expenses dashboard.
 // Uses supabase-js (vendor/) for sign-in and for reading/updating tables.
 // What a signed-in person may see or change is decided by the database rules
-// in supabase/01_setup.sql and 04_business_tools.sql, not by this page.
+// in supabase/01_setup.sql, 04_business_tools.sql and 05_supplies.sql, not by this page.
 
 const $ = (selector) => document.querySelector(selector);
 const config = window.SAHARA_SHOP || {};
@@ -75,6 +75,12 @@ const SOURCE = { website: "Website", instagram: "Instagram", in_person: "In pers
 const PAYMENT = { gcash: "GCash", bank: "Bank transfer", cash: "Cash", cod: "Cash on delivery", other: "Other" };
 const CATEGORY = { ingredients: "Ingredients", packaging: "Packaging", delivery: "Delivery", equipment: "Equipment", other: "Other" };
 const COURIERS = ["Lalamove", "Grab", "J&T Express", "LBC", "Ninja Van", "Pickup"]; // typing suggestions only
+const SECTIONS = {
+  base: "Base oils & lye", essential_oils: "Essential oils", fragrance_oils: "Fragrance oils", extracts: "Extracts & actives",
+  colours: "Colours & clays", add_ins: "Add-ins", packaging: "Packaging", equipment: "Equipment",
+};
+const LEVELS = { enough: "Enough", low: "Running low", out: "Out" };
+const CONDITIONS = { good: "Good", replace: "Needs replacing" };
 
 const ORDER_FIELDS = "id, created_at, customer_name, contact, area, notes, status, source, delivery_fee_php, admin_notes, "
   + "payment_method, amount_paid_php, paid_on, payment_ref, courier, tracking_no, shipped_on, "
@@ -83,6 +89,10 @@ const ORDER_FIELDS = "id, created_at, customer_name, contact, area, notes, statu
 // Plain-English version of a database error.
 function dbMessage(error) {
   const text = error?.message || String(error);
+  if (/supplies_name_key/.test(text)) return "That name is already on the list.";
+  if (/does not exist|schema cache|Could not find the/i.test(text) && /suppl/i.test(text)) {
+    return "The database needs the supplies update (supabase/05_supplies.sql). Run it in Supabase, then reload.";
+  }
   if (/does not exist|schema cache|Could not find the/i.test(text)) {
     return "The database needs the business-tools update (supabase/04_business_tools.sql). Run it in Supabase, then reload.";
   }
@@ -168,6 +178,7 @@ function start() {
   const onTab = {
     "tab-orders": () => loadOrders({ quiet: true }),
     "tab-stock": () => loadSoaps(),
+    "tab-supplies": () => loadSupplies(),
     "tab-sales": () => loadSales(),
     "tab-expenses": () => loadExpenses(),
   };
@@ -839,4 +850,312 @@ function start() {
         e.notes && h("span", { class: "expense-notes", text: e.notes }),
         del));
   }
+
+  /* =====================================================================
+     Supplies: raw materials (enough / running low / out) and equipment
+     (how many, good / needs replacing). "Bought it" records an expense
+     linked to the item, and the database puts the item back to Enough/Good.
+     ===================================================================== */
+  let supplies = [];
+  let lastBought = new Map(); // supply id -> its newest linked expense
+  let suppliesTicket = 0;
+
+  const isEquipment = (s) => s.kind === "equipment";
+  const needsBuying = (s) => (isEquipment(s) ? s.condition === "replace" : s.level !== "enough");
+  const needLabel = (s) => (isEquipment(s) ? "needs replacing" : s.level === "out" ? "out" : "running low");
+  const expenseCategoryFor = (s) => (isEquipment(s) ? "equipment" : s.section === "packaging" ? "packaging" : "ingredients");
+  // "Dec 12", or "Dec 12, 2025" when it isn't this year.
+  const dateLabel = (ymd) => (ymd.slice(0, 4) === manilaDay().slice(0, 4) ? dayLabel(ymd) : `${dayLabel(ymd)}, ${ymd.slice(0, 4)}`);
+
+  async function loadSupplies({ message = "" } = {}) {
+    const status = $("#supplies-status");
+    const ticket = ++suppliesTicket;
+    if (!supplies.length) setStatus(status, "Loading supplies…");
+    const [list, bought] = await Promise.all([
+      db.from("supplies").select("*").order("name"),
+      db.from("expenses").select("supply_id, spent_on, amount_php, supplier")
+        .not("supply_id", "is", null)
+        .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(2000),
+    ]);
+    if (ticket !== suppliesTicket) return; // a newer load started meanwhile
+    const error = list.error || bought.error;
+    if (error) { setStatus(status, `Couldn’t load supplies: ${dbMessage(error)}`, true); return; }
+    supplies = list.data.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+    lastBought = new Map();
+    for (const e of bought.data) if (!lastBought.has(e.supply_id)) lastBought.set(e.supply_id, e);
+    setStatus(status, message);
+    renderShopping();
+    $("#supplies").replaceChildren(...Object.keys(SECTIONS).map(renderSection));
+  }
+
+  function renderSection(key) {
+    const items = supplies.filter((s) => s.section === key);
+    return h("section", { class: "supply-section", "aria-labelledby": `sec-${key}` },
+      h("h2", { class: "section-title", id: `sec-${key}`, text: SECTIONS[key] }),
+      items.length
+        ? h("ul", { class: "supply-list" }, items.map(renderSupply))
+        : h("p", { class: "hint", text: key === "packaging" ? "Nothing here yet. Add labels, boxes or wrapping with “+ Add item”." : "Nothing here yet." }));
+  }
+
+  /* ---------- Shopping list ---------- */
+  function renderShopping() {
+    const box = $("#shopping");
+    const rank = (s) => (isEquipment(s) ? 2 : s.level === "out" ? 0 : 1);
+    const list = supplies.filter(needsBuying).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+    const status = h("p", { class: "status", role: "status" });
+    const text = [`Shopping list (${dayLabel(manilaDay())})`, ...list.map((s) => `• ${s.name} (${needLabel(s)})`)].join("\n");
+    const copy = h("button", {
+      class: "button small", type: "button", text: "Copy list",
+      onclick: async () => {
+        try { await navigator.clipboard.writeText(text); setStatus(status, "List copied. Paste it in a message or in your notes."); }
+        catch {
+          const area = h("textarea", { readOnly: true, rows: list.length + 1, "aria-label": "Shopping list" });
+          area.value = text;
+          copy.replaceWith(area);
+          area.focus(); area.select();
+          setStatus(status, "List selected. Copy it from your phone’s menu.");
+        }
+      },
+    });
+    box.replaceChildren(
+      h("h2", { id: "shopping-title", text: list.length ? `Shopping list (${list.length})` : "Shopping list" }),
+      list.length
+        ? h("ul", { class: "shopping-list" }, list.map((s) => h("li", {},
+          h("span", { text: s.name }),
+          h("span", { class: `need ${isEquipment(s) ? "replace" : s.level}`, text: needLabel(s) }))))
+        : h("p", { class: "hint", text: "Nothing to buy right now. Anything you mark Running low, Out or Needs replacing shows up here." }),
+      list.length ? copy : null,
+      status);
+    box.hidden = false;
+  }
+
+  /* ---------- One supply ---------- */
+  function renderSupply(s) {
+    const equip = isEquipment(s);
+    const row = h("li", { class: "card supply" });
+    const msg = h("p", { class: "status", role: "status" });
+    const saved = h("span", { class: "saved", "aria-live": "polite" });
+
+    // Saves run one after another, so quick taps can't arrive out of order.
+    let queue = Promise.resolve();
+    const inOrder = (fn) => { queue = queue.then(fn, fn); return queue; };
+    async function save(patch) {
+      const { error } = await db.from("supplies").update(patch).eq("id", s.id);
+      if (error) { setStatus(msg, dbMessage(error), true); return false; }
+      Object.assign(s, patch);
+      setStatus(msg, "");
+      return true;
+    }
+
+    // Enough / Running low / Out, or Good / Needs replacing
+    const field = equip ? "condition" : "level";
+    const options = equip ? CONDITIONS : LEVELS;
+    const choices = Object.entries(options).map(([value, label]) => h("button", {
+      type: "button", class: `choice-button ${value}`, "aria-pressed": String(s[field] === value), text: label, "data-value": value,
+      onclick: () => {
+        if (row.dataset.state === value) return;
+        show(value);
+        saved.textContent = "";
+        inOrder(async () => {
+          if (row.dataset.state !== value) return; // a later tap replaced this one
+          if (await save({ [field]: value })) { saved.textContent = "Saved"; renderShopping(); }
+          else show(s[field]);
+        });
+      },
+    }));
+    function show(value) {
+      row.dataset.state = value;
+      for (const b of choices) b.setAttribute("aria-pressed", String(b.dataset.value === value));
+    }
+    show(s[field]);
+
+    // Equipment: how many (blank means "not counted yet")
+    let counter = null;
+    if (equip) {
+      let timer = 0;
+      const count = h("input", {
+        id: `sq-${s.id}`, type: "number", inputMode: "numeric", min: "0", max: "999", step: "1",
+        value: s.qty ?? "", placeholder: "?", "aria-label": `How many ${s.name}`,
+      });
+      const setCount = (raw) => {
+        if (count.validity.badInput) { count.value = s.qty ?? ""; return; }
+        const text = String(raw).trim();
+        const n = text === "" ? null : Math.min(999, Math.max(0, Math.round(Number(text) || 0)));
+        count.value = n ?? "";
+        clearTimeout(timer);
+        saved.textContent = "";
+        timer = setTimeout(() => inOrder(async () => {
+          if (await save({ qty: n })) saved.textContent = "Saved";
+          else count.value = s.qty ?? "";
+        }), 700);
+      };
+      count.addEventListener("change", () => setCount(count.value));
+      counter = h("div", { class: "counter" },
+        h("button", { type: "button", "aria-label": `One less ${s.name}`, text: "−", onclick: () => setCount((Number(count.value) || 0) - 1) }),
+        count,
+        h("button", { type: "button", "aria-label": `One more ${s.name}`, text: "+", onclick: () => setCount((Number(count.value) || 0) + 1) }));
+    }
+
+    const last = lastBought.get(s.id);
+    const lastLine = last && h("p", {
+      class: "last-bought",
+      text: `Last bought ${dateLabel(last.spent_on)} · ${peso(last.amount_php)}${last.supplier ? ` · ${last.supplier}` : ""}`,
+    });
+
+    /* "Bought it": record the purchase as an expense */
+    const buy = {
+      date: h("input", { id: `bd-${s.id}`, type: "date", value: manilaDay() }),
+      amount: h("input", { id: `ba-${s.id}`, type: "number", inputMode: "decimal", min: "0", step: "0.01" }),
+      supplier: h("input", { id: `bs-${s.id}`, maxLength: 120, autocomplete: "off", value: last?.supplier ?? "" }),
+      notes: h("input", { id: `bn-${s.id}`, maxLength: 500, autocomplete: "off", placeholder: "e.g. 1 L, or 2 kg" }),
+    };
+    const field2 = (input, label, extra = "") => h("div", { class: extra || null },
+      h("label", { for: input.id }, label, input === buy.supplier || input === buy.notes ? h("span", { class: "optional", text: " (optional)" }) : null),
+      input);
+    const buySave = h("button", { class: "button primary", type: "submit", text: "Save to expenses" });
+    const buyForm = h("form", { class: "inline-form", novalidate: true, hidden: true, "aria-label": `Record buying ${s.name}` },
+      h("div", { class: "form-grid" },
+        field2(buy.date, "Date"),
+        field2(buy.amount, "Amount paid (PHP)"),
+        field2(buy.supplier, "Where from"),
+        field2(buy.notes, "Notes")),
+      h("div", { class: "actions" }, buySave, h("button", { class: "button", type: "button", text: "Cancel", onclick: () => toggle(buyForm, false) })));
+    buyForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const raw = buy.amount.value.trim();
+      const amount = Math.round(Number(raw) * 100) / 100;
+      let problem = "";
+      if (!buy.date.value) problem = "Please choose the date.";
+      else if (buy.amount.validity.badInput || raw === "" || !(amount >= 0)) problem = "Please enter what you paid, for example 450 or 449.50.";
+      if (problem) { setStatus(msg, problem, true); return; }
+      buySave.disabled = true;
+      setStatus(msg, "Saving…");
+      const { error } = await db.from("expenses").insert({
+        spent_on: buy.date.value,
+        amount_php: amount,
+        item: s.name,
+        category: expenseCategoryFor(s),
+        supplier: buy.supplier.value.trim() || null,
+        notes: buy.notes.value.trim() || null,
+        supply_id: s.id,
+      });
+      buySave.disabled = false;
+      if (error) { setStatus(msg, dbMessage(error), true); return; }
+      salesData = null; // sales totals need re-adding
+      loadSupplies({ message: `Saved ${peso(amount)} for ${s.name} to Expenses. It’s back to “${equip ? "Good" : "Enough"}”.` });
+    });
+
+    /* Edit: rename, move to another section, notes, or remove */
+    const edit = {
+      name: h("input", { id: `en-${s.id}`, maxLength: 80, autocomplete: "off", value: s.name }),
+      section: !equip && h("select", { id: `es-${s.id}` },
+        Object.entries(SECTIONS).filter(([key]) => key !== "equipment")
+          .map(([value, label]) => h("option", { value, text: label, selected: value === s.section }))),
+      notes: h("textarea", { id: `eo-${s.id}`, rows: 2, maxLength: 300 }),
+    };
+    edit.notes.value = s.notes || "";
+    const editSave = h("button", { class: "button primary", type: "submit", text: "Save changes" });
+    const remove = h("button", {
+      class: "link-button", type: "button", text: "Remove from list",
+      onclick: async () => {
+        if (!window.confirm(`Remove “${s.name}” from the list? Past expenses for it are kept.`)) return;
+        remove.disabled = true;
+        const { error } = await db.from("supplies").delete().eq("id", s.id);
+        remove.disabled = false;
+        if (error) { setStatus(msg, dbMessage(error), true); return; }
+        loadSupplies({ message: `Removed ${s.name}. Its past expenses are kept.` });
+      },
+    });
+    const editForm = h("form", { class: "inline-form", novalidate: true, hidden: true, "aria-label": `Edit ${s.name}` },
+      h("div", { class: "form-grid" },
+        h("div", { class: "wide" }, h("label", { for: edit.name.id, text: "Name" }), edit.name),
+        edit.section && h("div", {}, h("label", { for: edit.section.id, text: "Section" }), edit.section),
+        h("div", { class: "wide" }, h("label", { for: edit.notes.id }, "Notes", h("span", { class: "optional", text: " (optional)" })), edit.notes)),
+      h("div", { class: "actions" }, editSave,
+        h("button", { class: "button", type: "button", text: "Cancel", onclick: () => toggle(editForm, false) }), remove));
+    editForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const name = edit.name.value.trim().replace(/\s+/g, " ");
+      if (!name) { setStatus(msg, "Please enter a name.", true); return; }
+      const patch = { name, notes: edit.notes.value.trim() || null };
+      if (edit.section) patch.section = edit.section.value;
+      editSave.disabled = true;
+      setStatus(msg, "Saving…");
+      const { error } = await db.from("supplies").update(patch).eq("id", s.id);
+      editSave.disabled = false;
+      if (error) { setStatus(msg, dbMessage(error), true); return; }
+      loadSupplies({ message: `Saved changes to ${name}.` });
+    });
+
+    const buyOpen = h("button", { class: "button small", type: "button", text: "Bought it", "aria-expanded": "false", onclick: () => toggle(buyForm) });
+    const editOpen = h("button", { class: "link-button", type: "button", text: "Edit", "aria-expanded": "false", onclick: () => toggle(editForm) });
+    // Show one form at a time under the item.
+    function toggle(form, open = form.hidden) {
+      for (const [f, button] of [[buyForm, buyOpen], [editForm, editOpen]]) {
+        f.hidden = !(open && f === form);
+        button.setAttribute("aria-expanded", String(!f.hidden));
+      }
+      setStatus(msg, "");
+      if (open) form.querySelector(form === buyForm ? `#ba-${s.id}` : `#en-${s.id}`).focus();
+    }
+
+    row.append(...[
+      h("div", { class: "supply-head" }, h("h3", { text: s.name }), counter),
+      s.notes && h("p", { class: "supply-notes", text: s.notes }),
+      h("div", { class: "choices", role: "group", "aria-label": equip ? `Condition of ${s.name}` : `How much ${s.name} is left` }, choices),
+      lastLine,
+      h("div", { class: "supply-actions" }, buyOpen, editOpen, saved),
+      buyForm, editForm, msg,
+    ].filter(Boolean)); // skip the parts this item doesn't have (no note, never bought)
+    return row;
+  }
+
+  /* ---------- Add an item ---------- */
+  const addForm = $("#supply-add");
+  const addOpen = $("#supply-add-open");
+  addForm.elements.section.replaceChildren(...Object.entries(SECTIONS).map(([value, label]) => h("option", { value, text: label })));
+  const showQty = () => { addForm.querySelector("[data-equipment-only]").hidden = addForm.elements.section.value !== "equipment"; };
+  addForm.elements.section.addEventListener("change", showQty);
+
+  addOpen.addEventListener("click", () => {
+    if (addForm.hidden) {
+      addForm.reset();
+      showQty();
+      setStatus($("#supply-add-status"), "");
+      addForm.hidden = false;
+      addOpen.setAttribute("aria-expanded", "true");
+    }
+    addForm.elements.name.focus();
+  });
+  function closeAdd() {
+    addForm.hidden = true;
+    addOpen.setAttribute("aria-expanded", "false");
+    addOpen.focus();
+  }
+  $("#supply-add-cancel").addEventListener("click", closeAdd);
+
+  addForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = $("#supply-add-status");
+    const f = addForm.elements;
+    const name = f.name.value.trim().replace(/\s+/g, " ");
+    const section = f.section.value;
+    const rawQty = f.qty.value.trim();
+    const qty = rawQty === "" ? null : Math.round(Number(rawQty));
+    let problem = "";
+    if (!name) problem = "Please enter a name.";
+    else if (section === "equipment" && (f.qty.validity.badInput || (qty !== null && !(qty >= 0 && qty <= 999)))) problem = "How many should be a number from 0 to 999.";
+    if (problem) { setStatus(status, problem, true); return; }
+
+    const button = addForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    setStatus(status, "Saving…");
+    const { error } = await db.from("supplies").insert(section === "equipment"
+      ? { kind: "equipment", section, name, qty, condition: "good" }
+      : { kind: "material", section, name, level: "enough" });
+    button.disabled = false;
+    if (error) { setStatus(status, dbMessage(error), true); return; }
+    closeAdd();
+    loadSupplies({ message: `Added ${name} to ${SECTIONS[section]}.${section === "equipment" ? "" : " It starts at “Enough”; tap to change it."}` });
+  });
 }

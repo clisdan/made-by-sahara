@@ -38,6 +38,7 @@
       <div class="tabs" role="tablist" aria-label="Sections">
         <button role="tab" id="tab-orders" aria-controls="orders-panel" aria-selected="true" type="button">Orders <span class="pill" id="new-count" hidden></span></button>
         <button role="tab" id="tab-stock" aria-controls="stock-panel" aria-selected="false" type="button">Stock</button>
+        <button role="tab" id="tab-supplies" aria-controls="supplies-panel" aria-selected="false" type="button">Supplies</button>
         <button role="tab" id="tab-sales" aria-controls="sales-panel" aria-selected="false" type="button">Sales</button>
         <button role="tab" id="tab-expenses" aria-controls="expenses-panel" aria-selected="false" type="button">Expenses</button>
       </div>
@@ -101,6 +102,41 @@
         <p class="hint">Changes save by themselves. Stock goes down when you confirm an order, and back up if you cancel it. Prices are only shown here, never on the website.</p>
         <p class="status" id="stock-status" role="status"></p>
         <ul class="stock" id="stock"></ul>
+      </div>
+
+      <!-- Supplies -->
+      <div id="supplies-panel" role="tabpanel" aria-labelledby="tab-supplies" hidden>
+        <div class="toolbar">
+          <p class="hint toolbar-hint">Tap how much is left. Changes save by themselves.</p>
+          <button class="button primary small" id="supply-add-open" type="button" aria-expanded="false" aria-controls="supply-add">+ Add item</button>
+        </div>
+
+        <form class="card supply-add" id="supply-add" novalidate hidden>
+          <h2>Add an item</h2>
+          <div class="form-grid">
+            <div class="wide">
+              <label for="sa-name">Name</label>
+              <input id="sa-name" name="name" maxlength="80" autocomplete="off" placeholder="e.g. Shea butter" required>
+            </div>
+            <div>
+              <label for="sa-section">Section</label>
+              <select id="sa-section" name="section"></select>
+            </div>
+            <div data-equipment-only hidden>
+              <label for="sa-qty">How many <span class="optional">(optional)</span></label>
+              <input id="sa-qty" name="qty" type="number" inputmode="numeric" min="0" max="999" step="1">
+            </div>
+          </div>
+          <div class="actions">
+            <button class="button primary" type="submit">Add item</button>
+            <button class="button" type="button" id="supply-add-cancel">Cancel</button>
+          </div>
+          <p class="status" id="supply-add-status" role="status"></p>
+        </form>
+
+        <section class="card shopping" id="shopping" aria-labelledby="shopping-title" hidden></section>
+        <p class="status" id="supplies-status" role="status"></p>
+        <div id="supplies"></div>
       </div>
 
       <!-- Sales -->
