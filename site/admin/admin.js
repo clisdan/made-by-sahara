@@ -27,11 +27,13 @@ function setStatus(el, message, isError = false) {
 }
 
 /* ---------- Money and dates (always Philippine time) ---------- */
-// Whole pesos show as "PHP 250"; amounts with centavos always show two digits, "PHP 120.50".
+// Whole pesos show as "₱250"; amounts with centavos always show two digits, "₱120.50".
+// A loss shows with the minus sign first: "−₱19.75".
 function peso(n) {
-  const value = Number(n);
-  const digits = Math.round(value * 100) % 100 === 0 ? 0 : 2;
-  return `PHP ${value.toLocaleString("en-PH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  const cents = Math.round(Number(n) * 100);
+  const digits = cents % 100 === 0 ? 0 : 2;
+  const text = (Math.abs(cents) / 100).toLocaleString("en-PH", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${cents < 0 ? "−" : ""}₱${text}`;
 }
 const when = (iso) => new Date(iso).toLocaleString("en-PH", {
   timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
@@ -141,8 +143,17 @@ function start() {
     setTimeout(() => (session ? showDashboard() : showSignIn()), 0);
   });
 
+  // The top bar shows the shop name when signed out, and the open section when signed in.
+  function showPageName(inApp = true) {
+    const label = inApp ? document.querySelector('[role="tab"][aria-selected="true"] .tab-label').textContent : "";
+    $(".bar").classList.toggle("in-app", inApp);
+    $("#page-title").textContent = label;
+    document.title = label ? `${label} · Made by Sahara` : "Made by Sahara dashboard";
+  }
+
   function showSignIn() {
     clearInterval(refreshTimer);
+    showPageName(false);
     $("#dashboard").hidden = true;
     $("#sign-out").hidden = true;
     $("#sign-in").hidden = false;
@@ -155,6 +166,7 @@ function start() {
     $("#sign-out").hidden = false;
     const { data: isAdmin, error } = await db.rpc("is_admin");
     if (error || !isAdmin) {
+      showPageName(false);
       $("#dashboard").hidden = true;
       $("#setup-missing").hidden = false;
       $("#setup-missing").textContent = error
@@ -165,6 +177,7 @@ function start() {
     shown = true;
     $("#setup-missing").hidden = true;
     $("#dashboard").hidden = false;
+    showPageName();
     $("#sales-month").value ||= thisMonth();
     $("#expense-month").value ||= thisMonth();
     $("#ex-date").value ||= manilaDay();
@@ -193,6 +206,8 @@ function start() {
       t.setAttribute("aria-selected", String(on));
       $(`#${t.getAttribute("aria-controls")}`).hidden = !on;
     }
+    showPageName();
+    window.scrollTo(0, 0); // each section starts at its top
     onTab[tab.id]();
   }));
 
@@ -282,7 +297,7 @@ function start() {
     return lines.join("\n");
   }
 
-  // One line that sums up payment and delivery, e.g. "GCash · PHP 520 paid Dec 16 · J&T Express".
+  // One line that sums up payment and delivery, e.g. "GCash · ₱520 paid Dec 16 · J&T Express".
   function paySummary(order) {
     const t = totals(order);
     const parts = [];
@@ -339,7 +354,7 @@ function start() {
       },
     });
 
-    const select = h("select", { "aria-label": `Status of order ${order.id}` },
+    const select = h("select", { id: `st-${order.id}` },
       Object.entries(STATUS).map(([value, label]) => h("option", { value, text: label, selected: value === order.status })));
     select.addEventListener("change", async () => {
       if (select.value === "cancelled" && !window.confirm(`Cancel order #${order.id}? Any soaps taken from stock go back.`)) {
@@ -409,22 +424,25 @@ function start() {
 
     return h("li", { class: "card order" },
       h("div", { class: "order-head" },
-        h("h3", {}, h("span", { class: "order-no", text: `#${order.id}` }), h("span", { text: order.customer_name })),
-        h("span", { class: "when", text: when(order.created_at) }),
-        h("span", { class: `source ${order.source || "website"}`, text: SOURCE[order.source] || "Website" }),
-        h("span", { class: `state ${order.status}`, text: STATUS[order.status] })),
+        h("div", { class: "order-title" },
+          h("h3", {}, h("span", { class: "order-no", text: `#${order.id}` }), h("span", { text: order.customer_name })),
+          h("span", { class: `state ${order.status}`, text: STATUS[order.status] })),
+        h("div", { class: "order-meta" },
+          h("span", { class: "when", text: when(order.created_at) }),
+          h("span", { class: `source ${order.source || "website"}`, text: SOURCE[order.source] || "Website" }))),
       h("div", { class: "who" }, contactLink(order.contact), h("span", { text: order.area })),
       items,
       order.notes && h("p", { class: "notes", text: order.notes }),
       h("div", { class: "edit" },
-        h("div", {}, h("label", { for: feeInput.id, text: "Delivery fee (PHP)" }), feeInput),
+        h("div", {}, h("label", { for: feeInput.id, text: "Delivery fee (₱)" }), feeInput),
         h("div", {}, h("label", { for: notesInput.id, text: "Your note" }), notesInput)),
-      h("div", { class: "actions" }, nextButton, saveDetails, select),
+      h("div", { class: "actions" }, nextButton, saveDetails,
+        h("div", { class: "status-pick" }, h("label", { for: select.id, text: "Order status" }), select)),
       h("details", { class: "more", "data-key": `pay-${order.id}` },
         h("summary", {}, h("span", { text: "Payment and delivery" }), payLine),
         h("div", { class: "pay-grid" },
           field(pay.method, "Payment method"),
-          field(pay.amount, "Amount paid (PHP)"),
+          field(pay.amount, "Amount paid (₱)"),
           field(pay.date, "Date paid"),
           field(pay.ref, "Reference no."),
           field(pay.courier, "Courier"),
@@ -539,7 +557,7 @@ function start() {
     const saved = h("span", { class: "saved", "aria-live": "polite" });
     const low = h("span", { class: "low" });
     const count = h("input", { id: `stock-${soap.slug}`, type: "number", inputMode: "numeric", min: "0", step: "1", value: soap.stock });
-    const price = h("input", { id: `price-${soap.slug}`, type: "number", inputMode: "numeric", min: "0", step: "1", value: soap.price_php ?? "" });
+    const price = h("input", { id: `price-${soap.slug}`, class: "price", type: "number", inputMode: "numeric", min: "0", step: "1", value: soap.price_php ?? "", placeholder: "?" });
     const active = h("input", { id: `active-${soap.slug}`, type: "checkbox", checked: soap.active });
     const row = h("li", { class: `card soap-row${soap.active ? "" : " is-hidden"}` });
 
@@ -575,16 +593,17 @@ function start() {
     });
     active.addEventListener("change", () => saveSoon({ active: active.checked }, 0));
 
+    // Name on top, then one line each: label on the left, its box on the right.
     row.append(
-      h("h3", { text: soap.name }),
-      h("div", { class: "counter" },
-        h("button", { type: "button", "aria-label": `One less ${soap.name}`, text: "−", onclick: () => setCount(Number(count.value) - 1) }),
-        count,
-        h("button", { type: "button", "aria-label": `One more ${soap.name}`, text: "+", onclick: () => setCount(Number(count.value) + 1) })),
-      h("div", { class: "soap-extra" },
-        h("label", { for: price.id }, "Price PHP", price),
-        h("label", { for: active.id }, active, "Can be ordered"),
-        low, saved));
+      h("div", { class: "soap-head" }, h("h3", { text: soap.name }), low),
+      h("div", { class: "soap-line" },
+        h("label", { for: count.id, text: "In stock" }),
+        h("div", { class: "counter" },
+          h("button", { type: "button", "aria-label": `One less ${soap.name}`, text: "−", onclick: () => setCount(Number(count.value) - 1) }),
+          count,
+          h("button", { type: "button", "aria-label": `One more ${soap.name}`, text: "+", onclick: () => setCount(Number(count.value) + 1) }))),
+      h("div", { class: "soap-line" }, h("label", { for: price.id, text: "Price (₱)" }), price),
+      h("div", { class: "soap-line" }, h("label", { class: "check", for: active.id }, active, "Can be ordered"), saved));
     return row;
   }
 
@@ -954,7 +973,7 @@ function start() {
           h("span", {}, s.name, leftText(s) ? h("span", { class: "left", text: ` · ${leftText(s)}` }) : null),
           h("span", { class: `need ${stateOf(s)}`, text: needLabel(s) }))))
         : h("p", { class: "hint", text: "Nothing to buy right now. An ingredient shows up here when its amount is 0, or drops to the “Running low at” amount you set under Edit. So does equipment marked Needs replacing." }),
-      list.length ? copy : null,
+      ...(list.length ? [copy] : []), // replaceChildren would print a bare null as the word "null"
       status);
     box.hidden = false;
   }
@@ -1100,7 +1119,7 @@ function start() {
     const buyForm = h("form", { class: "inline-form", novalidate: true, hidden: true, "aria-label": `Record buying ${s.name}` },
       h("div", { class: "form-grid" },
         field2(buy.date, "Date"),
-        field2(buy.amount, "Amount paid (PHP)"),
+        field2(buy.amount, "Amount paid (₱)"),
         !equip && h("div", { class: "wide" },
           h("label", { for: buy.howMuch.id }, "How much did you buy", optional()),
           h("div", { class: "amount-pair" }, buy.howMuch, buy.howMuchUnit)),

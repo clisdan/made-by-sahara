@@ -2,10 +2,10 @@
 <html lang="en-PH">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#E6D5C5">
-  <title>Sahara orders</title>
+  <title>Made by Sahara dashboard</title>
   <link rel="icon" href="../assets/brand/sahara-submark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="admin.css">
   <script src="vendor/supabase-2.119.2.js" defer></script>
@@ -15,7 +15,7 @@
 <body>
   <header class="bar">
     <img class="mark" src="../assets/brand/sahara-submark.svg" alt="" width="40" height="32">
-    <h1>Sahara orders</h1>
+    <h1><span class="brand-name">Made by Sahara</span><span class="page-name" id="page-title"></span></h1>
     <button class="link-button" id="sign-out" type="button" hidden>Sign out</button>
   </header>
 
@@ -36,11 +36,11 @@
     <!-- Dashboard -->
     <section id="dashboard" hidden>
       <div class="tabs" role="tablist" aria-label="Sections">
-        <button role="tab" id="tab-orders" aria-controls="orders-panel" aria-selected="true" type="button">Orders <span class="pill" id="new-count" hidden></span></button>
-        <button role="tab" id="tab-stock" aria-controls="stock-panel" aria-selected="false" type="button">Stock</button>
-        <button role="tab" id="tab-supplies" aria-controls="supplies-panel" aria-selected="false" type="button">Supplies</button>
-        <button role="tab" id="tab-sales" aria-controls="sales-panel" aria-selected="false" type="button">Sales</button>
-        <button role="tab" id="tab-expenses" aria-controls="expenses-panel" aria-selected="false" type="button">Expenses</button>
+        <button role="tab" id="tab-orders" aria-controls="orders-panel" aria-selected="true" type="button"><svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="tab-label">Orders</span> <span class="pill" id="new-count" hidden></span></button>
+        <button role="tab" id="tab-stock" aria-controls="stock-panel" aria-selected="false" type="button"><svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="tab-label">Stock</span></button>
+        <button role="tab" id="tab-supplies" aria-controls="supplies-panel" aria-selected="false" type="button"><svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V3z"/><path d="M7 13h10"/></svg><span class="tab-label">Supplies</span></button>
+        <button role="tab" id="tab-sales" aria-controls="sales-panel" aria-selected="false" type="button"><svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="tab-label">Sales</span></button>
+        <button role="tab" id="tab-expenses" aria-controls="expenses-panel" aria-selected="false" type="button"><svg class="tab-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg><span class="tab-label">Expenses</span></button>
       </div>
 
       <!-- Orders -->
@@ -170,7 +170,7 @@
               <input id="ex-date" name="spent_on" type="date" required>
             </div>
             <div>
-              <label for="ex-amount">Amount (PHP)</label>
+              <label for="ex-amount">Amount (₱)</label>
               <input id="ex-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01" required>
             </div>
             <div class="wide">

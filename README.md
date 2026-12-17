@@ -43,6 +43,10 @@ password-protected dashboard.
 - "Bought it" records the purchase as an expense linked to the item, adds the
   amount bought to what's left, and shows when, where and for how much it was
   last bought.
+- Built phone-first for an older owner who uses large text: a menu with icons
+  fixed at the bottom of the screen, tap areas of at least 48 px, no text under
+  14 px, and status labels that use a word as well as a colour. The layout is
+  checked on screens from 280 px wide up to a desktop, with text enlarged by 30%.
 
 ## How it's built
 
